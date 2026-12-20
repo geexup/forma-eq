@@ -37,7 +37,7 @@ build/%: Tests/%.cpp $(wildcard Sources/*.hpp) Tests/Fixture.hpp
 	mkdir -p build
 	$(CXX) $(FLAGS) $< -framework Accelerate -o $@
 
-preview: $(wildcard Sources/*) $(wildcard Tests/*.hpp)
+preview: $(wildcard Sources/*) $(wildcard Tests/*.hpp Tests/*.inc)
 	mkdir -p build/en build/ru
 	$(CXX) $(APPFLAGS) -DTESTRENDER -ITests Sources/Forma.mm -o build/preview
 	cd build/en && FORMA_LANGUAGE=en ../preview

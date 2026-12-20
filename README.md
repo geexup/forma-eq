@@ -3,7 +3,7 @@
   <h1>Forma EQ</h1>
   <p><strong>A system-wide equalizer for macOS with room correction and a live spectrum</strong></p>
   <p>English &nbsp;·&nbsp; <a href="README.ru.md">Русский</a></p>
-  <p><a href="#install">Install</a> &nbsp;·&nbsp; <a href="#listen">Listen</a> &nbsp;·&nbsp; <a href="#measure">Measure your room</a> &nbsp;·&nbsp; <a href="#presets">Customize presets</a></p>
+  <p><a href="#install">Install</a> &nbsp;·&nbsp; <a href="#listen">Listen</a> &nbsp;·&nbsp; <a href="#menu-bar-controls">Menu bar</a> &nbsp;·&nbsp; <a href="#measure">Measure your room</a> &nbsp;·&nbsp; <a href="#presets">Customize presets</a></p>
   <img src="Docs/en/spectrum.png" width="100%" alt="Forma EQ showing the input and output spectra, a room correction at 60 percent and two Punch filters">
 </div>
 
@@ -38,6 +38,15 @@ The build uses Apple frameworks and installs an ad hoc signed app in `~/Applicat
 3. **Click the microphone icon** to overlay the live room spectrum. The icon turns pink while active. **Align curves** shifts the display using the midrange level. It leaves playback unchanged. Minimizing the window stops the microphone.
 
 Use a stereo output at 44.1–96 kHz. If the output or sample rate changes, check the volume and reconnect. The latest room measurement is shared across outputs. Turn correction off when switching to headphones or a different speaker setup.
+
+<a id="menu-bar-controls"></a>
+## Menu bar
+
+<a href="Docs/en/menu-bar.png"><img src="Docs/en/menu-bar.png" width="660" alt="Slashed bars mean off. Even bars mean original audio. Uneven bars mean the equalizer is selected."></a>
+
+Click the Forma EQ icon in the macOS menu bar to connect or disconnect, compare **Original** and **Equalizer**, toggle **Room correction** or **Club**, or select a preset. Checkmarks show your current settings. You can choose a preset while disconnected and click **Turn Forma EQ on** when you want to listen.
+
+Closing the main window keeps Forma EQ running in the menu bar. Hiding or minimizing the window stops the microphone and any ongoing sweep. Choose **Show Forma EQ** or click the Dock icon to bring the window back. **Quit Forma EQ** (⌘Q) disconnects the audio and exits.
 
 <a id="measure"></a>
 ## Measure your room

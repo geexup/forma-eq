@@ -58,7 +58,7 @@
 "Frequency" = "Частота";
 "Gain" = "Усиление";
 "Bandwidth" = "Ширина";
-"Quit Forma EQ" = "Закрыть Forma EQ";
+"Quit Forma EQ" = "Выйти из Forma EQ";
 "Click ⏻ to connect to system audio. The microphone turns on separately." = "Нажми ⏻, чтобы подключить системный звук. Микрофон включается отдельно.";
 "Select a stereo macOS output at 44.1–96 kHz." = "Выбери стереовыход macOS на 44,1–96 кГц.";
 "Stopped." = "Остановлено.";
@@ -82,8 +82,6 @@
 "Studio monitors" = "Студийные мониторы";
 "macOS system output" = "Системный выход macOS";
 "Forma EQ input" = "Вход Forma EQ";
-"Measurement stopped when the window was minimized." = "Замер остановлен при сворачивании.";
-"Window minimized. Microphone off." = "Окно было свёрнуто. Микрофон выключен.";
 "No preset" = "Без пресета";
 "Punch" = "Панч";
 "Deep bass" = "Глубокий бас";
@@ -234,3 +232,9 @@
 "Language changes take effect after reopening Forma EQ." = "Язык изменится при следующем запуске Forma EQ.";
 "Disconnect Forma EQ and return to direct playback (Esc)." = "Отключить Forma EQ и вернуть прямое воспроизведение (Esc).";
 "Connect Forma EQ to system audio." = "Подключить Forma EQ к системному звуку.";
+"Forma EQ · Off" = "Forma EQ · Выключено";
+"Forma EQ · On · Original" = "Forma EQ · Включено · Оригинал";
+"Forma EQ · On · Equalizer" = "Forma EQ · Включено · Эквалайзер";
+"Turn Forma EQ off" = "Выключить Forma EQ";
+"Turn Forma EQ on" = "Включить Forma EQ";
+"Show Forma EQ" = "Показать Forma EQ";

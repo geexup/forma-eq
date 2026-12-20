@@ -185,6 +185,7 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, Butt
     double response[Analyzer::bins + 1], reserve;
     int count, chosen;
     BOOL online, activeB;
+    void (^playbackChanged)(void);
     NSString *message;
     NSWindow *settingsWindow;
     NSSegmentedControl *modeSelector, *densitySelector;
@@ -578,6 +579,8 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, Butt
     activeB = b;
     modeSelector.selectedSegment = b ? 1 : 0;
     dsp->selected = b ? 1 : 0;
+    if (playbackChanged)
+        playbackChanged();
     self.needsDisplay = YES;
 }
 - (void)update {

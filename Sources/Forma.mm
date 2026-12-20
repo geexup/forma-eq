@@ -7,11 +7,14 @@
 #include "self.hpp"
 #include "StudioView.h"
 #include "Devices.h"
+#include "MenuBarIcon.h"
 #ifdef TESTRENDER
 #include "Fixture.hpp"
 #include "PresetTests.hpp"
 #endif
-@interface Forma : NSObject <NSApplicationDelegate, NSWindowDelegate> {
+@interface Forma : NSObject <NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate> {
+    NSStatusItem *statusItem;
+    PlaybackIcon lastIcon;
     NSWindow *win;
     Studio *ui;
     AVAudioEngine *testOutput;
@@ -37,6 +40,7 @@
 @implementation Forma
 #include "Capture.inc"
 #include "Routes.inc"
+#include "MenuBar.inc"
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
 #ifdef TESTRENDER
     [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
@@ -45,6 +49,8 @@
     NSMenuItem *app = [NSMenuItem new];
     [main addItem:app];
     app.submenu = [NSMenu new];
+    [app.submenu addItemWithTitle:tr(@"Show Forma EQ") action:@selector(showMainWindow:) keyEquivalent:@"1"]
+        .target = self;
     [app.submenu addItemWithTitle:tr(@"Settings…") action:@selector(showPreferences:) keyEquivalent:@","]
         .target = self;
     [app.submenu addItem:NSMenuItem.separatorItem];
@@ -86,6 +92,7 @@
     [ui syncControls];
     inputUID = [NSUserDefaults.standardUserDefaults stringForKey:@"inputUID"];
     [self refreshRoutes];
+    [self configureMenuBar];
     routeTimer = [NSTimer scheduledTimerWithTimeInterval:.75
                                                  repeats:YES
                                                    block:^(NSTimer *timer) {
@@ -128,6 +135,7 @@
     verified = NO;
     device = 0;
     ui->online = NO;
+    [self updateMenuBarIcon];
     ui->spectrum.reset();
     dsp.ring.clear();
     [ui syncControls];
@@ -224,12 +232,15 @@
     connected = YES;
     verified = NO;
     ui->online = YES;
+    [self updateMenuBarIcon];
     begin = stale = NSProcessInfo.processInfo.systemUptime;
     [self message:tr(@"Waiting for music. Allow system audio access if macOS asks.")];
     [self startClock];
     [ui syncControls];
 }
 - (void)showPreferences:(id)sender {
+    [NSApp unhide:nil];
+    [NSApp activateIgnoringOtherApps:YES];
     [ui showPreferences:sender];
 }
 - (void)choose:(id)sender {
@@ -274,9 +285,11 @@
     }
 }
 #ifdef TESTRENDER
+#include "MenuBarTests.inc"
 - (void)renderTest {
     // No audio device is opened or preferences saved by the test renderer.
     fixture(ui->room);
+    [self testMenuBar];
     assert(!ui->correctionBtn.enabled && !ui->showBtn.enabled && ui->strength.hidden);
     [ui toggleCorrection:nil];
     assert(!ui->baseOn);
@@ -436,22 +449,48 @@
     [NSApp terminate:nil];
 }
 #endif
-- (void)windowDidMiniaturize:(NSNotification *)n {
+// Keep playback running in the menu bar, but never start or leave the
+// microphone running after the user dismisses the main window.
+- (void)stopHiddenInput {
+    if (ui->pending) {
+        ++serial;
+        ui->pending = NO;
+        [ui syncControls];
+        [self message:tr(@"Microphone off.")];
+    }
     if (ui->measuring)
-        [self finishSweep:NO reason:tr(@"Measurement stopped when the window was minimized.")];
+        [self finishSweep:NO reason:tr(@"Measurement stopped. The previous response has been kept.")];
     if (ui->mic) {
         [self stopMicrophone];
-        [self message:tr(@"Window minimized. Microphone off.")];
+        [self message:tr(@"Microphone off.")];
     }
 }
+- (void)windowDidMiniaturize:(NSNotification *)n {
+    [self stopHiddenInput];
+}
+- (void)applicationDidHide:(NSNotification *)n {
+    [self stopHiddenInput];
+}
+- (BOOL)windowShouldClose:(NSWindow *)sender {
+    if (sender != win || !statusItem)
+        return YES;
+    [self stopHiddenInput];
+    [ui saveSettings];
+    [win orderOut:nil];
+    return NO;
+}
 - (void)windowWillClose:(NSNotification *)n {
-    [NSApp terminate:nil];
+    if (!statusItem)
+        [NSApp terminate:nil];
 }
 - (void)applicationWillTerminate:(NSNotification *)n {
     [self releaseAudio];
 #ifndef TESTRENDER
     [ui saveSettings];
     [routeTimer invalidate];
+    ui->playbackChanged = nil;
+    if (statusItem)
+        [NSStatusBar.systemStatusBar removeStatusItem:statusItem];
 #endif
 }
 @end

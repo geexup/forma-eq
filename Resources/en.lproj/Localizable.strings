@@ -82,8 +82,6 @@
 "Studio monitors" = "Studio monitors";
 "macOS system output" = "macOS system output";
 "Forma EQ input" = "Forma EQ input";
-"Measurement stopped when the window was minimized." = "Measurement stopped when the window was minimized.";
-"Window minimized. Microphone off." = "Window minimized. Microphone off.";
 "No preset" = "No preset";
 "Punch" = "Punch";
 "Deep bass" = "Deep bass";
@@ -234,3 +232,9 @@
 "Language changes take effect after reopening Forma EQ." = "Language changes take effect after reopening Forma EQ.";
 "Disconnect Forma EQ and return to direct playback (Esc)." = "Disconnect Forma EQ and return to direct playback (Esc).";
 "Connect Forma EQ to system audio." = "Connect Forma EQ to system audio.";
+"Forma EQ · Off" = "Forma EQ · Off";
+"Forma EQ · On · Original" = "Forma EQ · On · Original";
+"Forma EQ · On · Equalizer" = "Forma EQ · On · Equalizer";
+"Turn Forma EQ off" = "Turn Forma EQ off";
+"Turn Forma EQ on" = "Turn Forma EQ on";
+"Show Forma EQ" = "Show Forma EQ";
