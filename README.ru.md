@@ -22,7 +22,7 @@
 Нужны macOS 14.2 или новее и инструменты разработчика Apple со свежим macOS SDK. Если инструментов ещё нет, выполни `xcode-select --install`.
 
 ```sh
-git clone git@gitlab.com:geexup/forma-eq.git
+git clone https://github.com/geexup/forma-eq.git
 cd forma-eq
 make install
 open "$HOME/Applications/Forma EQ.app"

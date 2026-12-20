@@ -22,7 +22,7 @@ Play a familiar track and switch between **Original** and **Equalizer**. Drag a 
 Requires macOS 14.2 or later and Apple developer tools with a recent macOS SDK. Run `xcode-select --install` if needed.
 
 ```sh
-git clone git@gitlab.com:geexup/forma-eq.git
+git clone https://github.com/geexup/forma-eq.git
 cd forma-eq
 make install
 open "$HOME/Applications/Forma EQ.app"
