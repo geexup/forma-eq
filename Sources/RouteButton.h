@@ -1,5 +1,6 @@
 @interface RouteButton : NSButton
 @property(nonatomic) BOOL input;
+@property(nonatomic) BOOL automatic;
 - (void)showName:(NSString *)name detail:(NSString *)detail;
 @end
 @implementation RouteButton
@@ -33,7 +34,12 @@
                  hints:nil];
     NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
     style.lineBreakMode = NSLineBreakByTruncatingTail;
-    [self.title drawInRect:NSMakeRect(27, y - 7.5, w - 48, 16)
+    BOOL badge = self.automatic && w >= 190;
+    if (badge) {
+        box(NSMakeRect(w - 60, y - 8, 39, 16), 5, rgb(0x32404e));
+        tx(@"Авто", w - 40.5, y, 10.5, rgb(0xc5d5e5), .5, NSFontWeightMedium);
+    }
+    [self.title drawInRect:NSMakeRect(27, y - 7.5, w - (badge ? 91 : 48), 16)
             withAttributes:@{
                 NSFontAttributeName : [NSFont systemFontOfSize:12 weight:NSFontWeightMedium],
                 NSForegroundColorAttributeName : rgb(ink),

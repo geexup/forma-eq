@@ -273,6 +273,7 @@
     // No audio device is opened or preferences saved by the test renderer.
     fixture(ui->room);
     ui->savedRoom = YES;
+    ui->outputs.automatic = YES;
     [ui->outputs showName:@"Студийные мониторы" detail:@"Системный выход macOS"];
     [ui->inputs showName:@"USB Microphone" detail:@"Вход Forma EQ"];
     for (int p = 0; p < 6; p++) {

@@ -5,9 +5,11 @@
     UInt32 out = systemDevice(false), inID = [self inputID];
     NSString *inputName = deviceName(inID);
     NSString *outputName = deviceName(out);
-    [ui->outputs showName:outputName ?: @"Нет выхода" detail:@"Системный выход macOS"];
+    ui->outputs.automatic = YES;
+    ui->inputs.automatic = !inputUID.length;
+    [ui->outputs showName:outputName ?: @"Нет выхода" detail:@"Выход · Как в настройках macOS"];
     [ui->inputs showName:inputName ?: @"Вход недоступен"
-                  detail:inputUID.length ? @"Вход Forma EQ" : @"Системный вход"];
+                  detail:inputUID.length ? @"Вход Forma EQ" : @"Вход · Как в настройках macOS"];
     double fs = outputFormat(out).mSampleRate;
     if (!connected && fs != ui->outputRate) {
         ui->outputRate = fs;
@@ -20,7 +22,7 @@
     BOOL input = sender == ui->inputs;
     NSMenu *m = [NSMenu new];
     m.autoenablesItems = NO;
-    [m addItem:[NSMenuItem sectionHeaderWithTitle:input ? @"Микрофон Forma EQ" : @"Системный выход macOS"]];
+    [m addItem:[NSMenuItem sectionHeaderWithTitle:input ? @"Микрофон Forma EQ" : @"Изменить выход для всего Mac"]];
     if (input) {
         NSMenuItem *item = [m addItemWithTitle:@"Как в настройках macOS"
                                         action:@selector(pickInput:)
