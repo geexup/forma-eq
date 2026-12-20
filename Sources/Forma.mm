@@ -9,6 +9,7 @@
 #include "Devices.h"
 #ifdef TESTRENDER
 #include "Fixture.hpp"
+#include "PresetTests.hpp"
 #endif
 @interface Forma : NSObject <NSApplicationDelegate, NSWindowDelegate> {
     NSWindow *win;
@@ -44,7 +45,17 @@
     NSMenuItem *app = [NSMenuItem new];
     [main addItem:app];
     app.submenu = [NSMenu new];
-    [app.submenu addItemWithTitle:@"Закрыть Forma EQ" action:@selector(terminate:) keyEquivalent:@"q"];
+    [app.submenu addItemWithTitle:tr(@"Settings…") action:@selector(showPreferences:) keyEquivalent:@","]
+        .target = self;
+    [app.submenu addItem:NSMenuItem.separatorItem];
+    [app.submenu addItemWithTitle:tr(@"Quit Forma EQ") action:@selector(terminate:) keyEquivalent:@"q"];
+    NSMenuItem *edit = [NSMenuItem new];
+    [main addItem:edit];
+    edit.submenu = [[NSMenu alloc] initWithTitle:tr(@"Edit")];
+    [edit.submenu addItemWithTitle:tr(@"Cut") action:@selector(cut:) keyEquivalent:@"x"];
+    [edit.submenu addItemWithTitle:tr(@"Copy") action:@selector(copy:) keyEquivalent:@"c"];
+    [edit.submenu addItemWithTitle:tr(@"Paste") action:@selector(paste:) keyEquivalent:@"v"];
+    [edit.submenu addItemWithTitle:tr(@"Select All") action:@selector(selectAll:) keyEquivalent:@"a"];
     NSApp.mainMenu = main;
     NSRect visible = NSScreen.mainScreen.visibleFrame;
     NSRect frame = NSMakeRect(0, 0, std::min(1040., visible.size.width - 25.),
@@ -71,6 +82,7 @@
 #ifndef TESTRENDER
     [self loadRoom];
     [ui resumeSettings];
+    [ui applyDensity:(int)[NSUserDefaults.standardUserDefaults integerForKey:@"correctionBands"]];
     [ui syncControls];
     inputUID = [NSUserDefaults.standardUserDefaults stringForKey:@"inputUID"];
     [self refreshRoutes];
@@ -84,8 +96,8 @@
     [self renderTest];
     return;
 #endif
-    [self message:speaker() ? @"Нажми «Подключить» для обработки звука. Микрофон включается отдельно."
-                            : @"Выбери стереовыход macOS на 44,1–96 кГц."];
+    [self message:speaker() ? tr(@"Click ⏻ to connect to system audio. The microphone turns on separately.")
+                            : tr(@"Select a stereo macOS output at 44.1–96 kHz.")];
     [win makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
 }
@@ -97,7 +109,7 @@
     ++serial;
     ui->analysis = ui->pending = NO;
     if (ui->measuring)
-        [self finishSweep:NO reason:@"Остановлено."];
+        [self finishSweep:NO reason:tr(@"Stopped.")];
     [self stopMicrophone];
     [timer invalidate];
     timer = nil;
@@ -118,11 +130,6 @@
     ui->online = NO;
     ui->spectrum.reset();
     dsp.ring.clear();
-    ui->connectBtn.enabled = YES;
-    ui->connectBtn.style = 2;
-    ui->connectBtn.title = @"Подключить";
-    ui->connectBtn.needsDisplay = YES;
-    ui->connectBtn.keyEquivalent = @"";
     [ui syncControls];
 }
 - (void)toggle:(id)sender {
@@ -136,18 +143,18 @@
     [self message:s];
 }
 - (void)stop:(id)sender {
-    [self fail:@"Отключено. Звук снова идёт напрямую."];
+    [self fail:tr(@"Disconnected. Audio now plays directly.")];
 }
 - (void)error:(NSString *)step code:(OSStatus)e {
-    [self fail:[NSString
-                   stringWithFormat:@"Не удалось подключиться (%@, код %d). Обработка выключена.", step, e]];
+    [self
+        fail:[NSString stringWithFormat:tr(@"Could not connect (%@, code %d). Processing is off."), step, e]];
 }
 - (void)connect:(id)sender {
     if (connected || group || tap)
         return;
     device = speaker();
     if (!device) {
-        [self fail:@"Выбери стереовыход macOS на 44,1–96 кГц."];
+        [self fail:tr(@"Select a stereo macOS output at 44.1–96 kHz.")];
         return;
     }
     UInt32 selfID = ownAudioObject();
@@ -155,11 +162,11 @@
     auto fmt = readProp<AudioStreamBasicDescription>(device, kAudioDevicePropertyStreamFormat,
                                                      kAudioObjectPropertyScopeOutput);
     if (!uid || !selfID || !stereo(fmt)) {
-        [self fail:@"Для обработки нужен стереовыход на 44,1–96 кГц."];
+        [self fail:tr(@"Processing requires a stereo output at 44.1–96 kHz.")];
         return;
     }
     ui->connectBtn.enabled = NO;
-    [self message:@"Ожидание разрешения macOS на обработку системного звука…"];
+    [self message:tr(@"Waiting for macOS permission to process system audio…")];
     CATapDescription *td = [[CATapDescription alloc] initExcludingProcesses:@[ @(selfID) ]
                                                                andDeviceUID:uid
                                                                  withStream:0];
@@ -168,13 +175,13 @@
     td.muteBehavior = CATapMutedWhenTapped;
     OSStatus e = AudioHardwareCreateProcessTap(td, &tap);
     if (e || !tap) {
-        [self error:@"tap" code:e];
+        [self error:tr(@"system audio capture") code:e];
         return;
     }
     NSString *key = strProp(tap, kAudioTapPropertyUID);
     auto tfmt = readProp<AudioStreamBasicDescription>(tap, kAudioTapPropertyFormat);
     if (!key || !stereo(tfmt) || tfmt.mSampleRate != fmt.mSampleRate) {
-        [self fail:@"Неподдерживаемый формат системного звука. Обработка выключена."];
+        [self fail:tr(@"Unsupported system audio format. Processing is off.")];
         return;
     }
     NSDictionary *properties = @{
@@ -190,11 +197,11 @@
     };
     e = AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)properties, &group);
     if (e || !group) {
-        [self error:@"устройство" code:e];
+        [self error:tr(@"device") code:e];
         return;
     }
     if (speaker() != device) {
-        [self fail:@"Выход изменился. Подключись ещё раз."];
+        [self fail:tr(@"Output changed. Click ⏻ to reconnect.")];
         return;
     }
     ui->outputRate = fmt.mSampleRate;
@@ -205,32 +212,30 @@
     prev = 0;
     e = AudioDeviceCreateIOProcID(group, callback, &dsp, &io);
     if (e || !io) {
-        [self error:@"поток" code:e];
+        [self error:tr(@"stream") code:e];
         return;
     }
     e = AudioDeviceStart(group, io);
     if (e) {
-        [self error:@"запуск" code:e];
+        [self error:tr(@"startup") code:e];
         return;
     }
 
     connected = YES;
     verified = NO;
     ui->online = YES;
-    ui->connectBtn.enabled = YES;
-    ui->connectBtn.style = 1;
-    ui->connectBtn.title = @"Отключить";
-    ui->connectBtn.keyEquivalent = @"\033";
-    ui->connectBtn.needsDisplay = YES;
     begin = stale = NSProcessInfo.processInfo.systemUptime;
-    [self message:@"Ожидаю музыку. Если macOS спросит, разреши системный звук."];
+    [self message:tr(@"Waiting for music. Allow system audio access if macOS asks.")];
     [self startClock];
     [ui syncControls];
 }
+- (void)showPreferences:(id)sender {
+    [ui showPreferences:sender];
+}
 - (void)choose:(id)sender {
     if (sender)
-        [ui selectMode:sender == ui->bBtn];
-    [self message:connected ? @"Режим" : @"Обработка отключена. Нажми «Подключить» для живого спектра."];
+        [ui selectMode:ui->modeSelector.selectedSegment == 1];
+    [self message:connected ? tr(@"Mode") : tr(@"Click ⏻ for the live spectrum and playback controls.")];
 }
 - (void)tick:(NSTimer *)t {
     double now = NSProcessInfo.processInfo.systemUptime;
@@ -241,12 +246,12 @@
         return;
     check = now;
     if (speaker() != device || outputFormat(device).mSampleRate != dsp.ring.sampleRate) {
-        [self fail:@"Выход изменился. Нажми «Подключить» ещё раз."];
+        [self fail:tr(@"Output changed. Click ⏻ to reconnect.")];
         [self refreshRoutes];
         return;
     }
     if (dsp.error.load()) {
-        [self error:@"формат каналов" code:dsp.error.load()];
+        [self error:tr(@"channel format") code:dsp.error.load()];
         return;
     }
     int blocks = dsp.running.load();
@@ -255,7 +260,7 @@
         stale = now;
     }
     if (now - stale > (verified ? 4. : 14.)) {
-        [self fail:@"Поток остановлен. Проверь разрешение на системный звук и подключись снова."];
+        [self fail:tr(@"Audio stopped. Check system audio permissions and reconnect.")];
         return;
     }
     if (!verified && dsp.heard.load() > 3) {
@@ -264,7 +269,7 @@
             [self choose:nil];
     }
     if (!verified && !ui->measuring && !ui->analysis && !ui->mic && now - begin > 60) {
-        [self fail:@"Нет сигнала. Включи музыку, проверь доступ к системному звуку и подключись снова."];
+        [self fail:tr(@"No signal. Play music, check system audio access and reconnect.")];
         return;
     }
 }
@@ -272,11 +277,29 @@
 - (void)renderTest {
     // No audio device is opened or preferences saved by the test renderer.
     fixture(ui->room);
-    ui->savedRoom = YES;
+    assert(!ui->correctionBtn.enabled && !ui->showBtn.enabled && ui->strength.hidden);
+    [ui toggleCorrection:nil];
+    assert(!ui->baseOn);
+    [ui roomReady];
+    assert(!ui->baseOn && ui->correctionBtn.enabled && !ui->strength.enabled);
+    [ui showGraph:nil];
+    testPresets(ui);
+    [ui buildPreferences];
+    for (int i = 0; i < 3; i++) {
+        ui->densitySelector.selectedSegment = i;
+        [ui chooseDensity:ui->densitySelector];
+        assert(ui->density == 6 * (i + 1));
+    }
+    [ui applyDensity:defaultRoomBands];
+    for (int i = 0; i < 2; ++i) {
+        ui->modeSelector.selectedSegment = i;
+        [self choose:ui->modeSelector];
+        assert(ui->activeB == i && dsp.selected == i);
+    }
     ui->outputs.automatic = YES;
-    [ui->outputs showName:@"Студийные мониторы" detail:@"Системный выход macOS"];
-    [ui->inputs showName:@"USB Microphone" detail:@"Вход Forma EQ"];
-    for (int p = 0; p < 6; p++) {
+    [ui->outputs showName:tr(@"Studio monitors") detail:tr(@"macOS system output")];
+    [ui->inputs showName:tr(@"USB microphone") detail:tr(@"Forma EQ input")];
+    for (int p = 0; p < ui->profiles.count; p++) {
         [ui setProfile:p];
         [ui selectMode:NO];
         ui->club.enabled = false;
@@ -311,9 +334,7 @@
     ui->online = YES;
     ui->mic = std::make_shared<MicStream>();
     [ui syncControls];
-    ui->connectBtn.title = @"Отключить";
-    ui->connectBtn.style = 1;
-    ui->message = @"Режим";
+    ui->message = tr(@"Mode");
     float x[2048], out[2048];
     // Render a repeatable, broad musical spectrum from a synthetic chord and filtered noise.
     double pink = 0, brown = 0;
@@ -338,18 +359,27 @@
     }
     ui->spectrum.offset = 0;
     ui->spectrum.hasOffset = false;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 8; i++) {
+        if (i == 7) {
+            ui->savedRoom = NO;
+            ui->baseOn = NO;
+            [ui syncDsp];
+            [ui syncControls];
+        }
+        if (i == 6) {
+            [win setContentSize:NSMakeSize(900, 600)];
+            for (NSString *name in @[ tr(@"Evening"), tr(@"Vocals"), tr(@"Headphones"), tr(@"Studio") ])
+                [ui createPreset:name copyBands:YES];
+        }
         if (i == 5) {
             [win setContentSize:NSMakeSize(1040, 715)];
             ui->online = YES;
-            ui->connectBtn.title = @"Отключить";
-            ui->connectBtn.style = 1;
             ui->baseOn = YES;
             ui->depth = .60;
             [ui setProfile:1];
             [ui selectMode:YES];
             [ui syncControls];
-            ui->message = @"Режим";
+            ui->message = tr(@"Mode");
         }
         if (i == 1) {
             [ui showGraph:nil];
@@ -371,13 +401,32 @@
             ui->mic.reset();
             ui->hovering = NO;
             ui->online = NO;
-            [ui applyBase:nil];
+            [ui toggleCorrection:nil];
             [ui profile:ui->presets[4]];
-            ui->connectBtn.title = @"Подключить";
-            ui->connectBtn.style = 2;
-            ui->message = @"Нажми «Подключить» для обработки звука. Микрофон включается отдельно.";
+            ui->message = tr(@"Click ⏻ to connect to system audio. The microphone turns on separately.");
         }
         [ui layoutSubtreeIfNeeded];
+        assert(NSMaxX(ui->morePresets.frame) <= NSMinX(ui->clubBtn.frame) - 12);
+        assert(!ui->presets[ui->preset].hidden);
+        assert(ui->connectBtn.active == ui->online && ui->micBtn.active == (ui->mic != nullptr));
+        for (int j = 0; j < 3; j++)
+            assert(NSEqualRects(ui->clubParams[j].frame, ui->params[j].frame));
+        assert([ui->measureBtn.title sizeWithAttributes:@{
+                   NSFontAttributeName : [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold]
+               }]
+                       .width +
+                   16 <=
+               NSWidth(ui->measureBtn.frame));
+        // Wait for AppKit's slider positions to settle after a size or value change.
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.32]];
+        if (i == 0) {
+            NSView *body = ui->settingsWindow.contentView;
+            [body layoutSubtreeIfNeeded];
+            NSBitmapImageRep *settings = [body bitmapImageRepForCachingDisplayInRect:body.bounds];
+            [body cacheDisplayInRect:body.bounds toBitmapImageRep:settings];
+            [[settings representationUsingType:NSBitmapImageFileTypePNG
+                                    properties:@{}] writeToFile:@"settings.png" atomically:YES];
+        }
         NSBitmapImageRep *bmp = [ui bitmapImageRepForCachingDisplayInRect:ui.bounds];
         [ui cacheDisplayInRect:ui.bounds toBitmapImageRep:bmp];
         [[bmp representationUsingType:NSBitmapImageFileTypePNG
@@ -389,10 +438,10 @@
 #endif
 - (void)windowDidMiniaturize:(NSNotification *)n {
     if (ui->measuring)
-        [self finishSweep:NO reason:@"Замер остановлен при сворачивании."];
+        [self finishSweep:NO reason:tr(@"Measurement stopped when the window was minimized.")];
     if (ui->mic) {
         [self stopMicrophone];
-        [self message:@"Окно было свёрнуто. Микрофон выключен."];
+        [self message:tr(@"Window minimized. Microphone off.")];
     }
 }
 - (void)windowWillClose:(NSNotification *)n {

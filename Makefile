@@ -9,6 +9,7 @@ app: build/FormaEQ build/AppIcon.icns Info.plist
 	mkdir -p "build/Forma EQ.app/Contents/MacOS" "build/Forma EQ.app/Contents/Resources"
 	cp Info.plist "build/Forma EQ.app/Contents/"
 	cp build/AppIcon.icns "build/Forma EQ.app/Contents/Resources/"
+	cp -R Resources/*.lproj "build/Forma EQ.app/Contents/Resources/"
 	cp build/FormaEQ "build/Forma EQ.app/Contents/MacOS/"
 	codesign -f -s - "build/Forma EQ.app"
 	codesign --verify --strict "build/Forma EQ.app"
@@ -29,13 +30,15 @@ install: app
 	codesign --verify --strict "$(HOME)/Applications/Forma EQ.app"
 
 test: $(addprefix build/,$(TESTS))
+	plutil -lint Info.plist Resources/*.lproj/*.strings
 	@set -e; for t in $(TESTS); do echo "=== $$t ==="; build/$$t; done
 
 build/%: Tests/%.cpp $(wildcard Sources/*.hpp) Tests/Fixture.hpp
 	mkdir -p build
 	$(CXX) $(FLAGS) $< -framework Accelerate -o $@
 
-preview: $(wildcard Sources/*) Tests/Fixture.hpp
-	mkdir -p build
+preview: $(wildcard Sources/*) $(wildcard Tests/*.hpp)
+	mkdir -p build/en build/ru
 	$(CXX) $(APPFLAGS) -DTESTRENDER -ITests Sources/Forma.mm -o build/preview
-	cd build && ./preview
+	cd build/en && FORMA_LANGUAGE=en ../preview
+	cd build/ru && FORMA_LANGUAGE=ru ../preview

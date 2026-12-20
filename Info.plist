@@ -15,18 +15,25 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.5.1</string>
+	<string>0.6.1</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
+	<string>10</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.2</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Forma EQ обрабатывает системный звук в памяти для сравнения A и B. Запись звука не сохраняется и не передаётся.</string>
+	<string>Forma EQ processes system audio in memory to compare the original audio with the equalizer. Audio is never saved or transmitted.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Выбранный микрофон нужен для живого спектра и измерения АЧХ. Аудио остаётся в памяти Mac.</string>
+	<string>The selected microphone is used for the live spectrum and room measurements. Audio stays in memory on your Mac.</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ru</string>
+	</array>
 </dict>
 </plist>

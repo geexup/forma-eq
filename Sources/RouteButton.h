@@ -37,7 +37,7 @@
     BOOL badge = self.automatic && w >= 190;
     if (badge) {
         box(NSMakeRect(w - 60, y - 8, 39, 16), 5, rgb(0x32404e));
-        tx(@"Авто", w - 40.5, y, 10.5, rgb(0xc5d5e5), .5, NSFontWeightMedium);
+        tx(tr(@"Auto"), w - 40.5, y, 10.5, rgb(0xc5d5e5), .5, NSFontWeightMedium);
     }
     [self.title drawInRect:NSMakeRect(27, y - 7.5, w - (badge ? 91 : 48), 16)
             withAttributes:@{

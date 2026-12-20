@@ -1,15 +1,18 @@
 - (void)configureClub {
-    clubBtn = makeButton(self, @"Клуб", self, @selector(toggleClub:), 6);
-    clubBtn.toolTip = @"Отдельная полоса поверх любого пресета B. Режим A остаётся без обработки.";
-    clubEdit = makeButton(self, @"Настройки Клуба", self, @selector(editClub:), 7);
-    clubEdit.toolTip = @"Настроить частоту, усиление и ширину полосы «Клуб»";
-    clubAttacks = makeButton(self, @"Только удары", self, @selector(toggleAttacks:), 6);
-    clubAttacks.toolTip = @"Усиление включается при нарастании баса и спадает на длинной ноте. Выключи для "
-                          @"постоянного усиления.";
-    clubReset = makeButton(self, @"Сброс клуба", self, @selector(resetClub:), 1);
-    clubReset.toolTip = @"Вернуть параметры «Клуба» по умолчанию. База и пресет сохранятся.";
-    clubDone = makeButton(self, @"Готово", self, @selector(editClub:), 1);
-    NSArray *names = @[ @"Частота Клуба", @"Усиление Клуба", @"Ширина полосы Клуба" ];
+    clubBtn = makeButton(self, tr(@"Club"), self, @selector(toggleClub:), ButtonStyle::Club);
+    clubBtn.toolTip = tr(@"Emphasize kick drums and bass hits with any preset in Equalizer mode.");
+    clubInfo = makeButton(self, tr(@"How Club works"), self, @selector(showClubInfo:), ButtonStyle::Info);
+    clubInfo.toolTip = tr(@"Club adds punch to bass hits. Click for details.");
+    clubEdit = makeButton(self, tr(@"Club settings"), self, @selector(editClub:), ButtonStyle::Sliders);
+    clubEdit.toolTip = tr(@"Adjust the frequency, gain and bandwidth of Club");
+    clubAttacks =
+        makeButton(self, tr(@"Transients only"), self, @selector(toggleAttacks:), ButtonStyle::Club);
+    clubAttacks.toolTip =
+        tr(@"Boost bass attacks and ease off during sustained notes. Turn off for constant gain.");
+    clubReset = makeButton(self, tr(@"Reset Club"), self, @selector(resetClub:), ButtonStyle::Action);
+    clubReset.toolTip = tr(@"Restore Club defaults. Room correction and the preset stay unchanged.");
+    clubDone = makeButton(self, tr(@"Done"), self, @selector(editClub:), ButtonStyle::Action);
+    NSArray *names = @[ tr(@"Club frequency"), tr(@"Club gain"), tr(@"Club bandwidth") ];
     for (int j = 0; j < 3; j++) {
         NSSlider *s = [NSSlider sliderWithValue:(j == 0 ? 65 : 1)
                                        minValue:(j == 0 ? 50 : 0)
@@ -26,12 +29,13 @@
         clubParams[j] = s;
         [self addSubview:s];
     }
-    clubParams[0].toolTip = @"Центр полосы от 50 до 85 Гц";
-    clubParams[1].toolTip = @"Максимальная прибавка от 0 до 4 дБ. На пиках действует ограничение.";
+    clubParams[0].toolTip = tr(@"Center frequency from 50 to 85 Hz");
+    clubParams[1].toolTip = tr(@"Maximum boost from 0 to 4 dB. Peak limiting is active.");
 }
 - (void)layoutClub:(double)start {
     clubBtn.frame = NSMakeRect(start, 118, 92, 29);
-    clubEdit.frame = NSMakeRect(start + 96, 118, 34, 29);
+    clubInfo.frame = NSMakeRect(start + 94, 118, 30, 29);
+    clubEdit.frame = NSMakeRect(start + 126, 118, 34, 29);
     clubAttacks.frame = NSMakeRect(22, self.bounds.size.height - 83, 158, 29);
     clubReset.frame = restoreBtn.frame;
     clubDone.frame = cutBtn.frame;
@@ -40,11 +44,11 @@
 }
 - (void)refreshClub {
     BOOL busy = measuring || pending || analysis;
-    clubBtn.active = club.enabled;
+    clubBtn.active = clubInfo.active = club.enabled;
     clubEdit.active = clubPanel;
     clubAttacks.active = club.attacks;
-    [clubBtn setAccessibilityLabel:club.enabled ? @"Клуб включён" : @"Клуб выключен"];
-    [clubAttacks setAccessibilityLabel:club.attacks ? @"Только удары включено" : @"Только удары выключено"];
+    [clubBtn setAccessibilityLabel:club.enabled ? tr(@"Club on") : tr(@"Club off")];
+    [clubAttacks setAccessibilityLabel:club.attacks ? tr(@"Transients only on") : tr(@"Transients only off")];
     for (auto b : {clubBtn, clubEdit, clubAttacks, clubReset, clubDone}) {
         b.enabled = !busy;
         b.alphaValue = busy ? .47 : 1;
@@ -67,7 +71,7 @@
 - (void)syncClub {
     dsp->club.set(club);
     clubParams[2].toolTip = [NSString
-        stringWithFormat:@"Вправо — шире. Сейчас Q %.1f. Границы показаны на половине усиления в дБ.",
+        stringWithFormat:tr(@"Move right to widen the band. Current Q %.1f. Edges show half the gain in dB."),
                          club.q10 / 10.];
     self.needsDisplay = YES;
 }
@@ -109,9 +113,9 @@
     double W = self.bounds.size.width, H = self.bounds.size.height, w = (W - 415) / 3.;
     auto b = club.filter();
     double half = b.freq / (2 * b.q), center = hypot(b.freq, half);
-    tx([NSString stringWithFormat:@"Клуб  ·  %.0f–%.0f Гц", center - half, center + half], 23, H - 102, 13,
-       rgb(lime), 0, NSFontWeightSemibold, YES);
-    NSArray *titles = @[ @"Частота", @"Усиление", @"Ширина" ];
+    tx([NSString stringWithFormat:tr(@"Club  ·  %.0f–%.0f Hz"), center - half, center + half], 23, H - 102,
+       13, rgb(lime), 0, NSFontWeightSemibold, YES);
+    NSArray *titles = @[ tr(@"Frequency"), tr(@"Gain"), tr(@"Bandwidth") ];
     NSArray *v = @[ hzstr(b.freq), dbstr(b.gain), hzstr(2 * half) ];
     for (int j = 0; j < 3; j++) {
         double x = 230 + j * w;
@@ -160,4 +164,42 @@
             dot(x, y, 3.8, rgb(lime));
         }
     }
+}
+- (void)showClubInfo:(id)sender {
+    if (clubHelp.shown) {
+        [clubHelp performClose:nil];
+        return;
+    }
+    if (!clubHelp) {
+        NSViewController *vc = [NSViewController new];
+        NSView *body = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 350, 240)];
+        vc.view = body;
+        NSArray<NSString *> *lines = @[
+            tr(@"How Club works"),
+            tr(@"Club boosts a narrow bass band to give kick drums more impact. It works with any preset in "
+               @"Equalizer mode."),
+            tr(@"Transients only lets the boost fade on sustained notes to reduce boom. Turn it off for a "
+               @"constant boost."),
+            tr(@"Use the sliders icon to set the frequency (50–85 Hz), gain (up to 4 dB) and bandwidth.")
+        ];
+        double top = 16;
+        for (int i = 0; i < lines.count; i++) {
+            NSTextField *f = [NSTextField wrappingLabelWithString:lines[i]];
+            f.font = [NSFont systemFontOfSize:i ? 13 : 15
+                                       weight:i ? NSFontWeightRegular : NSFontWeightSemibold];
+            f.textColor = rgb(i ? ink : lime);
+            double h = ceil([f.cell cellSizeForBounds:NSMakeRect(0, 0, 314, 1000)].height) + 2;
+            f.frame = NSMakeRect(18, -top - h, 314, h);
+            [body addSubview:f];
+            top += h + 10;
+        }
+        body.frame = NSMakeRect(0, 0, 350, top + 6);
+        for (NSView *v in body.subviews)
+            v.frame = NSOffsetRect(v.frame, 0, NSHeight(body.frame));
+        clubHelp = [NSPopover new];
+        clubHelp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        clubHelp.contentViewController = vc;
+        clubHelp.behavior = NSPopoverBehaviorTransient;
+    }
+    [clubHelp showRelativeToRect:clubInfo.bounds ofView:clubInfo preferredEdge:NSRectEdgeMaxY];
 }

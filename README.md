@@ -1,30 +1,25 @@
 <div align="center">
-  <img src="Docs/icon.png" width="104" alt="Forma EQ">
+  <img src="Docs/icon.png" width="100" alt="Forma EQ icon">
   <h1>Forma EQ</h1>
-  <p><strong>Системный эквалайзер для macOS с измерением акустики комнаты</strong></p>
-  <p>Native macOS equalizer · Room response · Live spectrum · Instant A/B</p>
-  <p>
-    <a href="#install">Установка</a> &nbsp;·&nbsp;
-    <a href="#listen">Первый запуск</a> &nbsp;·&nbsp;
-    <a href="#measure">Замер комнаты</a> &nbsp;·&nbsp;
-    <a href="#build">Разработка</a>
-  </p>
-  <img src="Docs/spectrum.png" width="100%" alt="Forma EQ. Входной и выходной спектр, кривая эквалайзера и две полосы пресета Панч">
+  <p><strong>A system-wide equalizer for macOS with room correction and a live spectrum</strong></p>
+  <p>English &nbsp;·&nbsp; <a href="README.ru.md">Русский</a></p>
+  <p><a href="#install">Install</a> &nbsp;·&nbsp; <a href="#listen">Listen</a> &nbsp;·&nbsp; <a href="#measure">Measure your room</a> &nbsp;·&nbsp; <a href="#presets">Customize presets</a></p>
+  <img src="Docs/en/spectrum.png" width="100%" alt="Forma EQ showing the input and output spectra, a room correction at 60 percent and two Punch filters">
 </div>
 
-Forma EQ обрабатывает звук приложений на выбранном стереовыходе Mac. Измерь отклик колонок в точке прослушивания, настрой силу коррекции и добавь свой пресет. Переключай **A** и **B** на одном и том же фрагменте песни.
+Play a familiar track and switch between **Original** and **Equalizer**. Drag a point on the amber curve to hear how a small change affects the mix. If the bass booms where you sit, measure the response there and adjust the correction independently of your preset.
 
-| Живой спектр и микрофон | Измерение и расчёт коррекции |
+| Live microphone overlay | Frequency response |
 | :---: | :---: |
-| [![Спектры входа, выхода и микрофона поверх настроек Клуба](Docs/microphone.png)](Docs/microphone.png) | [![Измеренная АЧХ и расчётные кривые](Docs/response.png)](Docs/response.png) |
-| Розовая линия показывает сигнал микрофона. | Голубая линия показывает прогноз с базой, оранжевая учитывает пресет. |
+| [![Pink microphone trace and Club controls](Docs/en/microphone.png)](Docs/en/microphone.png) | [![Measured response, correction preview and peak Club response](Docs/en/response.png)](Docs/en/response.png) |
+| The pink line shows what the microphone picks up. | Purple shows the measurement. Blue previews the correction. |
 
-<sub>На снимках показан интерфейс приложения с синтетическим сигналом и тестовой АЧХ.</sub>
+<sub>All screenshots use a synthetic signal and a simulated room. Click either plot to enlarge it.</sub>
 
 <a id="install"></a>
-## Установка
+## Install
 
-Нужны macOS 14.2 или новее и инструменты разработчика Apple с актуальным SDK. Если инструментов ещё нет, выполни `xcode-select --install`.
+Requires macOS 14.2 or later and Apple developer tools with a recent macOS SDK. Run `xcode-select --install` if needed.
 
 ```sh
 git clone https://github.com/geexup/forma-eq.git
@@ -33,57 +28,57 @@ make install
 open "$HOME/Applications/Forma EQ.app"
 ```
 
-Сборка использует системные фреймворки Apple. Приложение с локальной подписью устанавливается в `~/Applications`. Для обновления закрой Forma EQ, выполни `git pull --ff-only` и повтори `make install`.
+The build uses Apple frameworks and installs an ad hoc signed app in `~/Applications`. To update, quit Forma EQ, run `git pull --ff-only` and repeat `make install`.
 
 <a id="listen"></a>
-## Первый запуск
+## Listen
 
-По умолчанию оба устройства следуют настройкам macOS. Метка **Авто** рядом с названием показывает этот режим.
+1. **Check the devices.** Both rows follow macOS by default. The speaker menu changes the output for the whole Mac. The microphone menu selects an input just for Forma EQ. Selecting one leaves monitoring off.
+2. **Click ⏻** and allow system audio access when macOS asks. Teal means connected. Start playback and switch between **Original** and **Equalizer**. Click ⏻ again to disconnect and return to direct playback.
+3. **Click the microphone icon** to overlay the live room spectrum. The icon turns pink while active. **Align curves** shifts the display using the midrange level. It leaves playback unchanged. Minimizing the window stops the microphone.
 
-1. **Выход** в верхней строке меняет системный выход macOS. Выбери колонки, наушники или интерфейс. Для аналогового разъёма сначала вставь кабель. Название выхода задаёт macOS.
-2. **Вход** в строке с розовым микрофоном действует только внутри Forma EQ. Можно выбрать встроенный или внешний микрофон либо следовать системной настройке. Сам выбор запись не запускает.
-3. Нажми **Подключить** и предоставь доступ к системному звуку. Включи музыку. Кнопка **A** пропускает исходный сигнал, а **B** применяет фильтры. **Отключить** возвращает прямое воспроизведение.
-4. Выбери пресет. Перетаскивай точки на графике для изменения частоты и усиления. Ползунок **Q** меняет ширину полосы. Двойной щелчок по графику добавляет точку. Доступно до шести полос.
-
-При смене выхода или его частоты обработка останавливается. Проверь громкость нового устройства и снова нажми **Подключить**. Последний замер и пресеты общие для всех выходов. При смене колонок или комнаты имеет смысл сделать новый замер.
+Use a stereo output at 44.1–96 kHz. If the output or sample rate changes, check the volume and reconnect. The latest room measurement is shared across outputs. Turn correction off when switching to headphones or a different speaker setup.
 
 <a id="measure"></a>
-## Замер комнаты
+## Measure your room
 
-1. Поставь музыку на паузу. Расположи выбранный микрофон в точке прослушивания на высоте ушей.
-2. Нажми **Замер…** и проверь оба устройства. Начни с тихого уровня. Два прохода займут около 16 секунд. **Esc** остановит тест и сохранит предыдущий результат.
-3. На вкладке **АЧХ** оцени исходный замер и расчётную кривую. Нажми **Выровнять** и подбери **Силу** по слуху. Затем выбери пресет.
-4. Нажми **Микрофон**, чтобы наложить спектр комнаты на музыку. **Уровень авто** сдвигает только линию графика. При сворачивании окна микрофон отключается.
+1. Pause music. Place the selected microphone at ear height at your listening position.
+2. Click **Measure response**, check the devices and start at a quiet level. Two sweeps take about 16 seconds and bypass the equalizer. Press **Esc** to stop and keep the previous measurement.
+3. Open **Response plot** to compare the measurement with a prediction. After a successful measurement, turn on **Room correction** and adjust **Amount**. To hear the correction alone, select **No preset** and switch **Club** off.
+4. For a fair comparison, try switching correction on and off at similar listening levels. The equalizer reserves headroom for boosted frequencies.
 
-| Слой | Как работает |
+### How many filters?
+
+Open the gear menu or press **⌘,**. The app checks 45 frequency bands in two sweeps. For each accepted band the sweeps differ by less than 3 dB and both readings are at least 12 dB above the noise. The count describes how much of the measurement passed these checks.
+
+| Correction filters | When to try them |
 | --- | --- |
-| **Комната** | Два разнонаправленных свипа в обход эквалайзера. До 45 полос с проверкой повторяемости и отношения сигнал/шум. Отсчёт от медианы в диапазоне 300–2500 Гц. |
-| **Пресет** | Параметрические фильтры поверх базовой коррекции. Для усиления предусмотрен запас по уровню. |
-| **Клуб** | Независимая полоса 50–85 Гц с регулируемой шириной и усилением до 4 дБ. В режиме «Только удары» реагирует на атаки. |
+| **6 · Broad** | Smooth broad peaks with fewer filters. |
+| **12 · Standard** | Start here. This is the default. |
+| **18 · Detailed** | Follow smaller variations. Compare from a second seat before keeping the result. |
 
-**Пределы измерения.** Микрофон влияет на результат. Индивидуальные файлы калибровки пока не загружаются. График АЧХ показывает относительные уровни и прогноз после фильтров. Для проверки результата нужен отдельный контрольный замер. При сравнении A/B учитывай запас громкости в B.
+Changing the filter count reuses the saved measurement. **Interface language** follows macOS by default. Choose English or Russian and reopen the app to change it.
 
-**Приватность.** Звук обрабатывается в оперативной памяти. Настройки, идентификатор выбранного входа и численные результаты последнего замера остаются на Mac. Приложение не отправляет аудио по сети и не устанавливает аудиодрайверы.
+<img src="Docs/en/settings.png" width="490" alt="Settings showing the three filter options, measurement checks and language selector">
 
-<a id="build"></a>
-## Разработка
+The response includes the speakers, room and microphone. Relative levels use the median from 300 to 2500 Hz. Individual microphone calibration files are currently unsupported. The calculated curves are predictions. The built-in sweep always bypasses the filters, so use an independent measurement to verify the processed sound.
+
+<a id="presets"></a>
+## Customize presets
+
+- Click **+** beside the presets to start from scratch or copy the current bands. **More** holds the presets that do not fit. The selected one stays visible.
+- Double-click the live spectrum or click **+** under **Bands** to add up to six parametric filters. Drag a point to change frequency and gain. Higher **Q** narrows the band.
+- **Remove band** deletes one point. **Reset preset** restores the starting bands. Right-click a preset or use **•••** to rename or delete it. The same menu can restore deleted factory presets.
+- **Club** adds a narrow bass boost independently of the preset. The sliders set frequency (50–85 Hz), gain (up to 4 dB) and width. **Transients only** lets the boost fade on sustained notes. Click **ⓘ** for details.
+
+## Privacy and development
+
+Audio stays in memory on the Mac. Forma EQ stores preferences, the selected input identifier and numerical results from the latest measurement locally. It installs no audio driver and sends no audio over the network.
+
+AppKit and Objective-C++ handle the interface. A Core Audio process tap captures system playback. The microphone has a separate input queue. C++17 and Accelerate handle filtering, spectral analysis and room measurement.
 
 ```sh
-make          # build/Forma EQ.app
-make test     # DSP, спектр, свипы, задержка и форматы каналов
-make preview  # снимки интерфейса в build/ без воспроизведения
+make          # Build the app in build/
+make test     # Run DSP tests and validate app resources
+make preview  # Test presets and UI, render build/en and build/ru without audio
 ```
-
-- **AppKit и Objective-C++** управляют окном, устройствами, доступом к звуку и измерением.
-- **Core Audio Process Tap** перехватывает поток приложений выбранного выхода. Стерео Float32, 44,1–96 кГц. Микрофон работает через отдельную входную очередь.
-- **C++17 и Accelerate** обрабатывают звук, строят спектр и рассчитывают коррекцию комнаты. Частота анализа свипа фиксирована на 44,1 кГц.
-- **Tests** содержит автономные проверки на синтетических данных. Для тестов не нужны колонки или микрофон.
-
-<details>
-<summary>English quick start</summary>
-
-Build with Apple Command Line Tools on macOS 14.2 or newer. Run `make install` and launch **Forma EQ** from `~/Applications`. The current UI is in Russian.
-
-Choose the system output and an optional measurement input. Click **Подключить** to connect and grant system audio access. Compare **A** (original) with **B** (processed). Click **Замер…** to run a low-level room sweep, then **Выровнять** to enable the calculated correction. The microphone is optional for listening. The app keeps the latest numerical response and preferences locally.
-
-</details>

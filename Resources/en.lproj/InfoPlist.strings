@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "Forma EQ processes system audio in memory to compare the original audio with the equalizer. Audio is never saved or transmitted.";
+"NSMicrophoneUsageDescription" = "The selected microphone is used for the live spectrum and room measurements. Audio stays in memory on your Mac.";

@@ -1,51 +1,69 @@
-- (void)saveSettings {
+- (NSDictionary *)presetSettings {
+    [self storeCurrentPreset];
     NSMutableArray *data = [NSMutableArray array];
-    for (int p = 0; p < 6; p++) {
-        NSMutableArray *one = [NSMutableArray array];
-        int size = p == preset ? count : sizes[p];
-        for (int j = 0; j < size; j++) {
-            auto band = p == preset ? config[j] : profiles[p][j];
-            [one addObject:@[ @(band.freq), @(band.q), @(band.gain) ]];
-        }
-        [data addObject:one];
-    }
-    [NSUserDefaults.standardUserDefaults setObject:@{
+    for (EQPreset *p in profiles)
+        if (p->kind != 0)
+            [data addObject:[p record]];
+    return @{
         @"profiles" : data,
         @"selection" : @(preset),
         @"strength" : @(depth),
         @"base" : @(baseOn),
         @"B" : @(activeB)
-    }
-                                            forKey:@"settings_v1"];
+    };
 }
-- (void)resumeSettings {
-    NSDictionary *d = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"settings_v1"];
-    if (!d)
-        return;
+- (void)saveSettings {
+#ifndef TESTRENDER
+    [NSUserDefaults.standardUserDefaults setObject:[self presetSettings] forKey:@"settings_v2"];
+#endif
+}
+- (BOOL)restoreSettings:(NSDictionary *)d legacy:(BOOL)legacy {
     NSArray *list = d[@"profiles"];
+    if (![list isKindOfClass:NSArray.class])
+        return NO;
+    NSMutableArray *loaded = [NSMutableArray arrayWithObject:[EQPreset factory:0]];
     int sel = [d[@"selection"] intValue];
-    if (list.count != 6 || sel < 0 || sel >= 6)
-        return;
-    for (int p = 0; p < 6; p++) {
-        NSArray *bands = list[p];
-        if (bands.count > limit || p == 0)
-            continue;
-        for (int j = 0; j < bands.count; j++) {
-            NSArray *v = bands[j];
-            if (v.count != 3)
-                continue;
-            FilterInfo b = {[v[0] doubleValue], [v[1] doubleValue], [v[2] doubleValue]};
-            if (b.freq >= 20 && b.freq <= 20000 && b.q >= .3 && b.q <= 8 && b.gain >= -12 && b.gain <= 5)
-                profiles[p][j] = b;
+    if (legacy) {
+        // The last legacy slot was an unnamed free-form edit.
+        if (list.count != 6)
+            return NO;
+        for (int i = 1; i < 6; i++) {
+            EQPreset *p = [EQPreset factory:i < 5 ? i : -1];
+            if (!decodeBands(list[i], p->bands, p->size))
+                return NO;
+            if (i == 5) {
+                if (!p->size && sel != 5)
+                    break;
+                p->customName = tr(@"Custom bands");
+                p->initial = p->bands;
+                p->initialSize = p->size;
+            }
+            [loaded addObject:p];
         }
-        sizes[p] = (int)bands.count;
+    } else {
+        for (NSDictionary *record in list) {
+            EQPreset *p = [EQPreset fromRecord:record];
+            if (!p)
+                return NO;
+            [loaded addObject:p];
+        }
     }
+    if (sel < 0 || sel >= loaded.count)
+        return NO;
+    profiles = loaded;
+    preset = -1;
     depth = std::clamp([d[@"strength"] doubleValue], 0., 1.);
     baseOn = savedRoom && [d[@"base"] boolValue];
-    preset = -1;
+    [self rebuildPresets];
     [self setProfile:sel];
     [self selectMode:[d[@"B"] boolValue]];
     [self syncControls];
+    return YES;
+}
+- (void)resumeSettings {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if (![self restoreSettings:[defaults dictionaryForKey:@"settings_v2"] legacy:NO])
+        [self restoreSettings:[defaults dictionaryForKey:@"settings_v1"] legacy:YES];
 }
 - (void)saveClub {
 #ifndef TESTRENDER

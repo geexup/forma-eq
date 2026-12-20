@@ -25,7 +25,10 @@ struct FilterInfo {
 };
 #include <cstring>
 #include <cstdint>
-static constexpr int limit = 6, baseCount = 12, filterCount = baseCount + limit;
+static constexpr int limit = 6, defaultRoomBands = 12, baseCount = 18, filterCount = baseCount + limit;
+static constexpr int roomBands(int value) {
+    return value == 6 || value == baseCount ? value : defaultRoomBands;
+}
 static constexpr FilterInfo eqSettings[limit] = {{82, 1.3, -5.5}, {162, 1.65, -3.5}, {500, 1, 0},
                                                  {1200, 1, 0},    {3500, 1, 0},      {10000, 1, 0}};
 static double bellGain(const FilterInfo &i, double f, double fs = 44100.) {

@@ -7,9 +7,9 @@
     NSString *outputName = deviceName(out);
     ui->outputs.automatic = YES;
     ui->inputs.automatic = !inputUID.length;
-    [ui->outputs showName:outputName ?: @"Нет выхода" detail:@"Выход · Как в настройках macOS"];
-    [ui->inputs showName:inputName ?: @"Вход недоступен"
-                  detail:inputUID.length ? @"Вход Forma EQ" : @"Вход · Как в настройках macOS"];
+    [ui->outputs showName:outputName ?: tr(@"No output") detail:tr(@"Output · Follow macOS")];
+    [ui->inputs showName:inputName ?: tr(@"Input unavailable")
+                  detail:inputUID.length ? tr(@"Forma EQ input") : tr(@"Input · Follow macOS")];
     double fs = outputFormat(out).mSampleRate;
     if (!connected && fs != ui->outputRate) {
         ui->outputRate = fs;
@@ -22,9 +22,10 @@
     BOOL input = sender == ui->inputs;
     NSMenu *m = [NSMenu new];
     m.autoenablesItems = NO;
-    [m addItem:[NSMenuItem sectionHeaderWithTitle:input ? @"Микрофон Forma EQ" : @"Изменить выход для всего Mac"]];
+    [m addItem:[NSMenuItem sectionHeaderWithTitle:input ? tr(@"Forma EQ microphone")
+                                                        : tr(@"Change output for the entire Mac")]];
     if (input) {
-        NSMenuItem *item = [m addItemWithTitle:@"Как в настройках macOS"
+        NSMenuItem *item = [m addItemWithTitle:tr(@"Follow macOS")
                                         action:@selector(pickInput:)
                                  keyEquivalent:@""];
         item.target = self;
@@ -38,7 +39,7 @@
             continue;
         BOOL supported = input || stereo(outputFormat(dev));
         if (!supported)
-            name = [name stringByAppendingString:@"  ·  несовместимый формат"];
+            name = [name stringByAppendingString:tr(@"  ·  unsupported format")];
         SEL action = input ? @selector(pickInput:) : @selector(pickOutput:);
         NSMenuItem *item = [m addItemWithTitle:name action:action keyEquivalent:@""];
         item.representedObject = uid;
@@ -65,21 +66,21 @@
     if (resume)
         [self requestInput:NO];
     else
-        [self message:@"Вход выбран для спектра и замеров. Микрофон выключен."];
+        [self message:tr(@"Input selected for spectrum and measurement. Microphone off.")];
 }
 - (void)pickOutput:(NSMenuItem *)item {
     auto target = lookupUID(item.representedObject);
     if (target && target == systemDevice(false))
         return;
     if (!alive(target) || !stereo(outputFormat(target))) {
-        [self message:@"Этот выход недоступен. Выбери другое устройство."];
+        [self message:tr(@"Output unavailable. Choose another device.")];
         return;
     }
     if (connected)
         [self releaseAudio];
     if (!setSystemOutput(target))
-        [self message:@"Не удалось сменить выход. Проверь настройки звука macOS."];
+        [self message:tr(@"Cannot switch output. Check macOS sound settings.")];
     else
-        [self message:@"Выход изменён. Проверь громкость и нажми «Подключить»."];
+        [self message:tr(@"Output changed. Check the volume and click ⏻.")];
     [self refreshRoutes];
 }

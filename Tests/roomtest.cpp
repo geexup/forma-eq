@@ -16,6 +16,23 @@ int main() {
         }
     assert(after < .45 * orig);
     printf("RMS %.2f => %.2f\n", sqrt(orig / r.total), sqrt(after / r.total));
+    auto original = r;
+    for (int density : {6, 18, 12}) {
+        r.fit(density);
+        int active = 0;
+        for (auto band : r.filters)
+            active += band.gain != 0;
+        assert(active <= density && active > 0);
+        printf("%d bands requested, %d active\n", density, active);
+        for (int k = 0; k < 320; k++) {
+            double f = 20 * pow(1000, k / 319.);
+            double gain = r.correction(f);
+            assert(std::isfinite(gain) && gain >= -18.01 && gain <= 2.01);
+            if (density == 12)
+                assert(gain == original.correction(f));
+        }
+    }
+    assert(roomBands(0) == 12 && roomBands(999) == 12);
     Samples t = makeSweep(-22), y(toneSize);
     Room room;
     assert(measure(room, y, t) != 0);

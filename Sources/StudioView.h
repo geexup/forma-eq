@@ -1,5 +1,6 @@
 #import <Cocoa/Cocoa.h>
 #include "Analyzer.hpp"
+#include "Localization.h"
 static NSColor *rgb(int c, CGFloat a = 1) {
     return [NSColor colorWithSRGBRed:((c >> 16) & 255) / 255.
                                green:((c >> 8) & 255) / 255.
@@ -33,15 +34,44 @@ static void tx(NSString *s, double x, double y, double sz, NSColor *c, double al
     NSSize size = [s sizeWithAttributes:a];
     [s drawAtPoint:NSMakePoint(round(x - size.width * align), round(y - size.height / 2)) withAttributes:a];
 }
+static void textInRect(NSString *text, NSRect r, CGFloat size, NSColor *color, BOOL centered,
+                       CGFloat weight) {
+    NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
+    style.lineBreakMode = NSLineBreakByTruncatingTail;
+    style.alignment = centered ? NSTextAlignmentCenter : NSTextAlignmentLeft;
+    NSDictionary *attrs = @{
+        NSFontAttributeName : [NSFont systemFontOfSize:size weight:weight],
+        NSForegroundColorAttributeName : color,
+        NSParagraphStyleAttributeName : style
+    };
+    CGFloat h = ceil([text sizeWithAttributes:attrs].height);
+    r.origin.y = round(NSMidY(r) - h / 2);
+    r.size.height = h;
+    [text drawInRect:r withAttributes:attrs];
+}
 static NSString *hzstr(double f) {
-    return [NSString stringWithFormat:@"%.0f Гц", f];
+    return [NSString stringWithFormat:tr(@"%.0f Hz"), f];
 }
 static NSString *dbstr(double g) {
-    return [[NSString stringWithFormat:@"%+.1f дБ", g] stringByReplacingOccurrencesOfString:@"."
-                                                                                 withString:@","];
+    return
+        [[NSString stringWithFormat:tr(@"%+.1f dB"), g] stringByReplacingOccurrencesOfString:@"."
+                                                                                  withString:decimalMark()];
 }
+enum class ButtonStyle {
+    Action,
+    Power,
+    Preset,
+    Graph,
+    Club,
+    Sliders,
+    Correction,
+    Align,
+    Microphone,
+    Info,
+    Gear
+};
 @interface Switch : NSButton
-@property(nonatomic) int style;
+@property(nonatomic) ButtonStyle style;
 @property(nonatomic) BOOL active;
 @end
 @implementation Switch
@@ -53,33 +83,75 @@ static NSString *dbstr(double g) {
     self.needsDisplay = YES;
 }
 - (void)drawRect:(NSRect)dirty {
-    if (_style == 6 || _style == 7) {
+    if (_style == ButtonStyle::Microphone || _style == ButtonStyle::Info || _style == ButtonStyle::Gear ||
+        _style == ButtonStyle::Power) {
+        BOOL micIcon = _style == ButtonStyle::Microphone, info = _style == ButtonStyle::Info,
+             power = _style == ButtonStyle::Power;
+        NSString *name = power     ? @"power"
+                         : micIcon ? (_active ? @"mic.fill" : @"mic")
+                         : info    ? @"info.circle"
+                                   : @"gearshape";
+        NSColor *color = rgb(power && _active     ? plotbg
+                             : info               ? (_active ? lime : sub)
+                             : micIcon && _active ? 0xff758e
+                                                  : ink);
+        if (!info || self.cell.isHighlighted) {
+            int fill = power && _active ? teal : micIcon && _active ? 0x502832 : 0x282f39;
+            box(self.bounds, 8, rgb(fill, self.cell.isHighlighted ? .67 : 1.));
+        }
+        NSImage *image = [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil];
+        NSImageSymbolConfiguration *cfg =
+            [NSImageSymbolConfiguration configurationWithPaletteColors:@[ color ]];
+        image = [image imageWithSymbolConfiguration:cfg];
+        double d = info ? 17 : micIcon ? 21 : 19;
+        double scale = d / MAX(image.size.width, image.size.height);
+        NSSize size = NSMakeSize(image.size.width * scale, image.size.height * scale);
+        [image drawInRect:NSMakeRect(NSMidX(self.bounds) - size.width / 2,
+                                     NSMidY(self.bounds) - size.height / 2, size.width, size.height)
+                  fromRect:NSZeroRect
+                 operation:NSCompositingOperationSourceOver
+                  fraction:1
+            respectFlipped:YES
+                     hints:nil];
+        return;
+    }
+    if (_style == ButtonStyle::Club || _style == ButtonStyle::Sliders || _style == ButtonStyle::Correction ||
+        _style == ButtonStyle::Align) {
+        const int tint = _style == ButtonStyle::Correction ? sky : _style == ButtonStyle::Align ? rose : lime;
+        const int background = _style == ButtonStyle::Correction ? 0x243b53
+                               : _style == ButtonStyle::Align    ? 0x4b2b3c
+                                                                 : 0x304233;
         double w = self.bounds.size.width, y = NSMidY(self.bounds);
-        box(self.bounds, 7, rgb(self.cell.isHighlighted ? 0x3c4653 : (_active ? 0x304233 : 0x282f39)));
-        if (_style == 7) {
+        box(self.bounds, 7, rgb(self.cell.isHighlighted ? 0x3c4653 : (_active ? background : 0x282f39)));
+        if (_style == ButtonStyle::Sliders) {
             for (int i = 0; i < 3; i++) {
                 double yy = y + (i - 1) * 5, cx = i == 1 ? w * .62 : w * .4;
-                seg(9, yy, w - 9, yy, rgb(_active ? lime : ink), 1.25);
-                dot(cx, yy, 2.1, rgb(_active ? lime : ink));
+                seg(9, yy, w - 9, yy, rgb(_active ? tint : ink), 1.25);
+                dot(cx, yy, 2.1, rgb(_active ? tint : ink));
             }
         } else {
-            tx(self.title, 11, y, 12, rgb(_active ? lime : ink), 0, NSFontWeightSemibold);
-            box(NSMakeRect(w - 38, y - 8, 28, 16), 8, rgb(_active ? lime : 0x596573));
+            tx(self.title, 11, y, 12, rgb(_active ? tint : ink), 0, NSFontWeightSemibold);
+            box(NSMakeRect(w - 38, y - 8, 28, 16), 8, rgb(_active ? tint : 0x596573));
             dot(w - (_active ? 18 : 30), y, 6, rgb(_active ? plotbg : ink));
         }
         return;
     }
-    BOOL focus = _active || _style == 2;
-    int col = _style == 3 ? amber : _style == 4 ? rose : _style == 5 ? sky : teal;
+    BOOL focus = _active;
+    int col = _style == ButtonStyle::Preset ? amber : _style == ButtonStyle::Graph ? sky : teal;
     NSColor *bg = focus ? rgb(col) : rgb(self.cell.isHighlighted ? 0x3c4653 : 0x282f39);
     if (self.cell.isHighlighted && focus)
         bg = rgb(col, .72);
     box(self.bounds, 7, bg);
-    tx(self.title, NSMidX(self.bounds), NSMidY(self.bounds), _style == 3 ? 12 : 13,
+    if (_style == ButtonStyle::Preset && self.bounds.size.width > 42) {
+        textInRect(self.title, NSInsetRect(self.bounds, 7, 0), 12, focus ? rgb(plotbg) : rgb(ink), YES,
+                   NSFontWeightSemibold);
+        return;
+    }
+    tx(self.title, NSMidX(self.bounds), NSMidY(self.bounds), _style == ButtonStyle::Preset ? 12 : 13,
        focus ? rgb(plotbg) : rgb(ink), .5, NSFontWeightSemibold);
 }
 @end
-static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int style) {
+static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, ButtonStyle style) {
     Switch *b = [[Switch alloc] initWithFrame:NSZeroRect];
     b.bordered = NO;
     b.style = style;
@@ -90,7 +162,19 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     [v addSubview:b];
     return b;
 }
+@interface PreferencesBody : NSView
+@end
+@implementation PreferencesBody
+- (BOOL)isOpaque {
+    return YES;
+}
+- (void)drawRect:(NSRect)dirty {
+    [rgb(base) setFill];
+    NSRectFill(dirty);
+}
+@end
 #include "RouteButton.h"
+#include "Preset.h"
 @interface Studio : NSView {
   @public
     RouteButton *outputs, *inputs;
@@ -102,7 +186,12 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     int count, chosen;
     BOOL online, activeB;
     NSString *message;
-    Switch *aBtn, *bBtn, *connectBtn, *restoreBtn, *cutBtn, *slots[limit];
+    NSWindow *settingsWindow;
+    NSSegmentedControl *modeSelector, *densitySelector;
+    NSTextField *measurementInfo;
+    int density;
+    NSPopover *clubHelp;
+    Switch *settingsBtn, *clubInfo, *connectBtn, *restoreBtn, *cutBtn, *slots[limit];
     NSSlider *params[3];
     NSTrackingArea *tracking;
     Room room;
@@ -115,15 +204,18 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     BOOL baseOn, roomMode, measuring, savedRoom, pending, analysis;
     int preset;
     double depth, progress;
-    FilterInfo profiles[6][limit];
-    int sizes[6];
-    Switch *micBtn, *matchBtn, *measureBtn, *flatBtn, *showBtn, *presets[5];
+    NSMutableArray<EQPreset *> *profiles;
+    NSMutableArray<Switch *> *presets;
+    Switch *newPreset, *morePresets;
+    Switch *micBtn, *matchBtn, *measureBtn, *correctionBtn, *showBtn;
     NSSlider *strength;
     NSPoint pointer;
     BOOL hovering, dragging;
     double dragY, dragDb;
 }
 - (void)configure:(Dsp *)processor owner:(id)owner;
+- (void)showPreferences:(id)sender;
+- (void)applyDensity:(int)value;
 - (void)saveClub;
 - (void)loadClub;
 - (void)syncClub;
@@ -136,7 +228,7 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
 - (void)setProfile:(int)p;
 - (void)roomReady;
 - (void)showGraph:(id)sender;
-- (void)applyBase:(id)sender;
+- (void)toggleCorrection:(id)sender;
 - (void)update;
 - (void)selectMode:(BOOL)b;
 - (void)syncDsp;
@@ -178,7 +270,9 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     return NSMakePoint([self graphX:f],
                        std::clamp([self graphY:[self sum:f]], NSMinY(rect) + 6., NSMaxY(rect) - 6.));
 }
+#include "Preferences.inc"
 #include "ClubView.inc"
+#include "Presets.inc"
 - (void)configure:(Dsp *)processor owner:(id)owner {
     dsp = processor;
     message = @"";
@@ -194,52 +288,61 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
         [self addSubview:button];
     }
     depth = 1.;
-    micBtn = makeButton(self, @"Микрофон", owner, @selector(micAction:), 4);
-    micBtn.toolTip = @"Показать живой спектр выбранного микрофона. Звук остаётся в памяти.";
-    matchBtn = makeButton(self, @"Сравнять", self, @selector(toggleMatch:), 4);
-    matchBtn.toolTip = @"Сопоставить высоту линий по середине диапазона. Меняет только график.";
-    measureBtn = makeButton(self, @"Замер…", owner, @selector(measureAction:), 0);
-    flatBtn = makeButton(self, @"Выровнять", self, @selector(applyBase:), 5);
-    flatBtn.toolTip = @"Включить коррекцию комнаты с нейтральным пресетом. Повторное нажатие отключит базу.";
-    showBtn = makeButton(self, @"АЧХ", self, @selector(showGraph:), 5);
-    showBtn.toolTip = @"Переключаться между замером с расчётом и живым спектром";
+    density = defaultRoomBands;
+    settingsBtn = makeButton(self, tr(@"Settings"), self, @selector(showPreferences:), ButtonStyle::Gear);
+    settingsBtn.toolTip = tr(@"Settings…");
+    micBtn = makeButton(self, tr(@"Microphone"), owner, @selector(micAction:), ButtonStyle::Microphone);
+    matchBtn = makeButton(self, tr(@"Align curves"), self, @selector(toggleMatch:), ButtonStyle::Align);
+    matchBtn.toolTip =
+        tr(@"Align the microphone curve with the output at midrange frequencies. Playback is unchanged.");
+    measureBtn =
+        makeButton(self, tr(@"Measure response"), owner, @selector(measureAction:), ButtonStyle::Action);
+    measureBtn.toolTip = tr(@"Measure your speakers and room at the microphone position.");
+    correctionBtn =
+        makeButton(self, tr(@"Room correction"), self, @selector(toggleCorrection:), ButtonStyle::Correction);
+
+    showBtn = makeButton(self, tr(@"Response plot"), self, @selector(showGraph:), ButtonStyle::Graph);
+    showBtn.toolTip = tr(@"Switch between the room response and live spectrum");
     strength = [NSSlider sliderWithValue:1 minValue:0 maxValue:1 target:self action:@selector(amount:)];
     strength.controlSize = NSControlSizeSmall;
     strength.trackFillColor = rgb(sky);
     strength.continuous = YES;
-    [strength setAccessibilityLabel:@"Сила выравнивания"];
+    [strength setAccessibilityLabel:tr(@"Correction strength")];
     [self addSubview:strength];
-    NSArray *titles = @[ @"Без пресета", @"Панч", @"Глубокий бас", @"Тепло", @"Наш B" ];
-    for (int i = 0; i < 5; i++) {
-        presets[i] = makeButton(self, titles[i], self, @selector(profile:), 3);
-        presets[i].tag = i;
-        [self defaultProfile:i];
-    }
-    presets[4].toolTip = @"Последняя настройка. 82 Гц, −2,3 дБ, Q 3,50 и 162 Гц, −3,5 дБ, Q 4,00";
-    presets[0].toolTip = @"Оставить только базовую коррекцию комнаты";
-    aBtn = makeButton(self, @"A   Оригинал", owner, @selector(choose:), 0);
-    bBtn = makeButton(self, @"B   Эквалайзер", owner, @selector(choose:), 0);
-    connectBtn = makeButton(self, @"Подключить", owner, @selector(toggle:), 2);
-    restoreBtn = makeButton(self, @"Сбросить", self, @selector(reset:), 1);
-    restoreBtn.toolTip = @"Сбросить правки выбранного пресета. База сохранится.";
-    cutBtn = makeButton(self, @"Убрать", self, @selector(remove:), 1);
+    [self configurePresets];
+    modeSelector = [NSSegmentedControl segmentedControlWithLabels:@[ tr(@"Original"), tr(@"Equalizer") ]
+                                                     trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                           target:owner
+                                                           action:@selector(choose:)];
+    modeSelector.segmentStyle = NSSegmentStyleRounded;
+    modeSelector.segmentDistribution = NSSegmentDistributionFillEqually;
+    modeSelector.controlSize = NSControlSizeLarge;
+    modeSelector.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+    modeSelector.selectedSegmentBezelColor = rgb(teal);
+    modeSelector.toolTip = tr(@"Compare original and processed audio");
+    [modeSelector setAccessibilityLabel:modeSelector.toolTip];
+    [self addSubview:modeSelector];
+    connectBtn = makeButton(self, tr(@"Connect"), owner, @selector(toggle:), ButtonStyle::Power);
+    restoreBtn = makeButton(self, tr(@"Reset preset"), self, @selector(reset:), ButtonStyle::Action);
+    restoreBtn.toolTip = tr(@"Restore the original preset bands. Room correction stays unchanged.");
+    cutBtn = makeButton(self, tr(@"Remove band"), self, @selector(remove:), ButtonStyle::Action);
     for (int j = 0; j < limit; j++) {
-        slots[j] = makeButton(self, @(j + 1).stringValue, self, @selector(slot:), 3);
+        slots[j] = makeButton(self, @(j + 1).stringValue, self, @selector(slot:), ButtonStyle::Preset);
         slots[j].tag = j;
     }
     for (int j = 0; j < 3; j++) {
         NSSlider *s = [NSSlider sliderWithValue:0 minValue:0 maxValue:1 target:self action:@selector(tune:)];
         s.continuous = YES;
         s.tag = j;
-        [s setAccessibilityLabel:@[ @"Частота", @"Усиление", @"Добротность" ][j]];
+        [s setAccessibilityLabel:@[ tr(@"Frequency"), tr(@"Gain"), tr(@"Quality factor") ][j]];
         s.controlSize = NSControlSizeSmall;
         s.trackFillColor = rgb(amber);
         params[j] = s;
         [self addSubview:s];
     }
+    params[2].toolTip = tr(@"The higher the Q, the narrower the band.");
     [self configureClub];
     [self loadClub];
-    [self defaultProfile:5];
     [self setProfile:0];
     [self selectMode:NO];
     [self syncControls];
@@ -247,24 +350,19 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
 - (void)layout {
     [super layout];
     double W = self.bounds.size.width, H = self.bounds.size.height;
-    outputs.frame = NSMakeRect(207, 7, MIN(320., W - 777), 24);
-    inputs.frame = NSMakeRect(207, 35, MIN(320., W - 777), 24);
-    micBtn.frame = NSMakeRect(W - 557, 17, 115, 34);
-    measureBtn.frame = NSMakeRect(114, 78, 101, 29);
-    flatBtn.frame = NSMakeRect(223, 78, 124, 29);
-    strength.frame = NSMakeRect(452, 80, 142, 24);
-    showBtn.frame = NSMakeRect(W - 128, 78, 106, 29);
-    double px = 114;
-    double wide[] = {123, 75, 136, 82, 83}, compact[] = {107, 65, 122, 70, 71};
-    auto widths = W < 960 ? compact : wide;
-    for (int j = 0; j < 5; j++) {
-        presets[j].frame = NSMakeRect(px, 118, widths[j], 29);
-        px += widths[j] + 7;
-    }
-    matchBtn.frame = NSMakeRect(W - 148, 118, 126, 29);
-    aBtn.frame = NSMakeRect(W - 430, 17, 121, 34);
-    bBtn.frame = NSMakeRect(W - 305, 17, 134, 34);
-    connectBtn.frame = NSMakeRect(W - 155, 17, 133, 34);
+    micBtn.frame = NSMakeRect(W - 414, 17, 42, 34);
+    constexpr double routeLeft = 136;
+    const double routeWidth = MIN(468., NSMinX(micBtn.frame) - 13 - routeLeft);
+    outputs.frame = NSMakeRect(routeLeft, 7, routeWidth, 24);
+    inputs.frame = NSMakeRect(routeLeft, 35, routeWidth, 24);
+    measureBtn.frame = NSMakeRect(106, 78, 144, 29);
+    correctionBtn.frame = NSMakeRect(258, 78, 164, 29);
+    strength.frame = NSMakeRect(521, 80, MIN(146., W - 825), 24);
+    showBtn.frame = NSMakeRect(W - 134, 78, 112, 29);
+    matchBtn.frame = NSMakeRect(W - 292, 78, 150, 29);
+    modeSelector.frame = NSMakeRect(W - 361, 16, 238, 36);
+    connectBtn.frame = NSMakeRect(W - 112, 17, 42, 34);
+    settingsBtn.frame = NSMakeRect(W - 60, 17, 38, 34);
     for (int j = 0; j < limit; j++)
         slots[j].frame = NSMakeRect(22 + 31 * j, H - 82, 27, 27);
     cutBtn.frame = NSMakeRect(W - 148, H - 116, 126, 30);
@@ -272,7 +370,8 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     double w = (W - 415) / 3.;
     for (int j = 0; j < 3; j++)
         params[j].frame = NSMakeRect(229 + j * w, H - 84, w - 20, 25);
-    [self layoutClub:px + 10];
+    [self layoutClub:W - 182];
+    [self layoutPresetsFrom:106 to:NSMinX(clubBtn.frame) - 20];
 }
 - (void)updateTrackingAreas {
     [super updateTrackingAreas];
@@ -316,7 +415,8 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
         slots[j].hidden = clubPanel || j > count;
         slots[j].active = j == chosen;
         slots[j].title = (j == count) ? @"+" : @(j + 1).stringValue;
-        [slots[j] setAccessibilityLabel:slots[j].title];
+        slots[j].toolTip = j == count ? tr(@"Add a band") : nil;
+        [slots[j] setAccessibilityLabel:slots[j].toolTip ?: slots[j].title];
         slots[j].needsDisplay = YES;
     }
     cutBtn.enabled = count > 0 && !measuring;
@@ -336,66 +436,16 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     params[2].doubleValue = log(s.q / .3) / log(8. / .3);
     [self syncDsp];
 }
-- (void)defaultProfile:(int)p {
-    for (int j = 0; j < limit; j++)
-        profiles[p][j] = eqSettings[j];
-    sizes[p] = 0;
-    if (p == 1) {
-        sizes[p] = 2;
-        profiles[p][0] = {104, 1.22, 3.0};
-        profiles[p][1] = {60, 1.2, 1.2};
-    }
-    if (p == 2) {
-        sizes[p] = 1;
-        profiles[p][0] = {62, .8, 4.0};
-    }
-    if (p == 3) {
-        sizes[p] = 2;
-        profiles[p][0] = {152, .82, 2.1};
-        profiles[p][1] = {5350, .8, -1.6};
-    }
-    if (p == 4) {
-        sizes[p] = 2;
-        profiles[p][0] = {82, 3.50, -2.3};
-        profiles[p][1] = {162, 4., -3.5};
-    }
-}
-- (void)setProfile:(int)p {
-    if (preset >= 0 && preset != 0) {
-        sizes[preset] = count;
-        for (int j = 0; j < limit; j++)
-            profiles[preset][j] = config[j];
-    }
-    preset = p;
-    chosen = 0;
-    count = sizes[p];
-    for (int j = 0; j < limit; j++)
-        config[j] = profiles[p][j];
-    for (int i = 0; i < 5; i++)
-        presets[i].active = i == p;
-    [self refresh];
-}
-- (void)profile:(Switch *)button {
-    [self setProfile:(int)button.tag];
-    [self selectMode:YES];
-    [self syncControls];
-    message = online ? @"Режим" : @"Для прослушивания нажми «Подключить».";
-}
-- (void)reset:(id)sender {
-    int p = preset == 5 ? 0 : preset;
-    [self defaultProfile:p];
-    preset = -1;
-    [self setProfile:p];
-    [self syncControls];
-}
 - (void)syncControls {
     [self refreshClub];
     BOOL busy = measuring || pending || analysis;
-    for (auto c : {flatBtn, showBtn, micBtn, aBtn, bBtn, restoreBtn, cutBtn, connectBtn}) {
+    [self syncPreferences];
+    modeSelector.enabled = !busy;
+    for (auto c : {correctionBtn, showBtn, micBtn, restoreBtn, cutBtn, connectBtn, newPreset, morePresets}) {
         c.enabled = !busy;
         c.alphaValue = busy ? .47 : 1;
     }
-    for (auto c : presets) {
+    for (Switch *c in presets) {
         c.enabled = !busy;
         c.alphaValue = busy ? .47 : 1;
     }
@@ -405,49 +455,62 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     }
     for (auto s : params)
         s.enabled = !busy && count > 0;
+    restoreBtn.enabled = !busy && preset > 0;
+    restoreBtn.alphaValue = restoreBtn.enabled ? 1 : .42;
     cutBtn.enabled = !busy && count > 0;
     cutBtn.alphaValue = cutBtn.enabled ? 1 : .42;
     for (RouteButton *button in @[ outputs, inputs ]) {
         button.enabled = !busy;
         button.alphaValue = busy ? .47 : 1;
     }
-    for (Switch *button in @[ flatBtn, showBtn ]) {
+    for (Switch *button in @[ correctionBtn, showBtn ]) {
         button.enabled = !busy && savedRoom;
         button.alphaValue = button.enabled ? 1 : .42;
     }
-    strength.enabled = !busy && savedRoom;
+    strength.hidden = !savedRoom;
+    strength.enabled = !busy && savedRoom && baseOn;
+    strength.alphaValue = strength.enabled ? 1 : .45;
     strength.doubleValue = depth;
-    flatBtn.active = baseOn;
-    flatBtn.title = baseOn ? @"База вкл.  ✓" : @"Выровнять";
-    showBtn.title = roomMode ? @"Спектр" : @"АЧХ";
-    showBtn.active = roomMode;
+    correctionBtn.active = baseOn;
+    correctionBtn.toolTip =
+        savedRoom ? tr(@"Apply the last measurement. Your preset and Club settings stay unchanged.")
+                  : tr(@"Measure the response first");
+    showBtn.title = roomMode ? tr(@"Spectrum") : tr(@"Response plot");
+    showBtn.active = NO;
     micBtn.active = mic != nullptr;
-    micBtn.title = mic ? @"●  Микрофон" : @"Микрофон";
+    micBtn.toolTip = mic ? tr(@"Stop microphone monitoring")
+                         : tr(@"Show the live spectrum from the selected microphone. Audio stays in memory.");
     matchBtn.hidden = !mic || busy || roomMode || !online;
     matchBtn.active = spectrum.normalized;
-    matchBtn.title = spectrum.normalized ? @"Уровень авто" : @"Уровень дБFS";
-    measureBtn.title = measuring ? @"Стоп" : analysis ? @"Расчёт…" : @"Замер…";
+    measureBtn.title = measuring ? tr(@"Stop") : analysis ? tr(@"Analyzing…") : tr(@"Measure response");
     measureBtn.enabled = !pending && !analysis;
     measureBtn.keyEquivalent = measuring ? @"\033" : @"";
     measureBtn.active = measuring;
+    connectBtn.active = online;
+    connectBtn.title = online ? tr(@"Disconnect") : tr(@"Connect");
+    connectBtn.toolTip = online ? tr(@"Disconnect Forma EQ and return to direct playback (Esc).")
+                                : tr(@"Connect Forma EQ to system audio.");
     connectBtn.keyEquivalent = online && !busy ? @"\033" : @"";
-    for (auto c : {flatBtn, showBtn, micBtn, measureBtn, connectBtn, matchBtn}) {
+    for (auto c : {correctionBtn, showBtn, micBtn, measureBtn, connectBtn, matchBtn}) {
         [c setAccessibilityLabel:c.title];
         c.needsDisplay = YES;
     }
+    for (Switch *toggle in @[ correctionBtn, matchBtn, micBtn, connectBtn ]) {
+        [toggle setAccessibilityRole:NSAccessibilityCheckBoxRole];
+        [toggle setAccessibilityValue:@(toggle.active)];
+    }
     self.needsDisplay = YES;
 }
-- (void)applyBase:(id)sender {
-    if (!savedRoom)
+- (void)toggleCorrection:(id)sender {
+    if (!savedRoom || measuring || analysis || pending)
         return;
     baseOn = !baseOn;
-    if (baseOn) {
-        [self setProfile:0];
+    if (baseOn)
         [self selectMode:YES];
-    }
-    message = online ? @"Режим" : @"Для прослушивания нажми «Подключить».";
+    message = online ? tr(@"Mode") : tr(@"Click ⏻ to listen.");
     [self syncControls];
     [self syncDsp];
+    [self saveSettings];
 }
 - (void)amount:(NSSlider *)s {
     depth = round(100 * s.doubleValue) / 100;
@@ -463,6 +526,7 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
 }
 - (void)roomReady {
     savedRoom = YES;
+    [self applyDensity:density];
     roomMode = YES;
     baseOn = NO;
     [self syncControls];
@@ -472,12 +536,12 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     if (count >= limit)
         return;
     if (preset == 0) {
-        [self defaultProfile:5];
-        [self setProfile:5];
+        [self createPreset:[self availableName:tr(@"My preset")] copyBands:NO];
     }
     chosen = count++;
     config[chosen] = {round(std::clamp(f, 20., 20000.)), 1.0, round(std::clamp(g, -12., 5.) * 10) / 10.};
     [self refresh];
+    [self saveSettings];
 }
 - (void)slot:(Switch *)button {
     if (button.tag == count) {
@@ -490,15 +554,12 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
 - (void)remove:(id)sender {
     if (!count)
         return;
-    if (count == 1) {
-        [self setProfile:0];
-        return;
-    }
     for (int i = chosen; i < count - 1; i++)
         config[i] = config[i + 1];
     count--;
-    chosen = std::min(count - 1, chosen);
+    chosen = std::max(0, std::min(count - 1, chosen));
     [self refresh];
+    [self saveSettings];
 }
 - (void)tune:(NSSlider *)s {
     double t = s.doubleValue;
@@ -510,11 +571,12 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     else
         p.q = round(.3 * pow(8. / .3, t) * 100) / 100.;
     [self syncDsp];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(saveSettings) object:nil];
+    [self performSelector:@selector(saveSettings) withObject:nil afterDelay:.4];
 }
 - (void)selectMode:(BOOL)b {
     activeB = b;
-    aBtn.active = !b;
-    bBtn.active = b;
+    modeSelector.selectedSegment = b ? 1 : 0;
     dsp->selected = b ? 1 : 0;
     self.needsDisplay = YES;
 }
@@ -580,6 +642,8 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     [self refresh];
 }
 - (void)mouseUp:(NSEvent *)e {
+    if (dragging)
+        [self saveSettings];
     dragging = NO;
     [self mouseMoved:e];
 }
@@ -591,20 +655,20 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     double L = NSMinX(r), R = NSMaxX(r), T = NSMinY(r), B = NSMaxY(r);
     [rgb(base) setFill];
     NSRectFill(self.bounds);
-    tx(@"Forma EQ", 84, 34, 19, rgb(ink), 0, NSFontWeightSemibold);
-    dot(189, 34, 3.8, online ? rgb(teal) : rgb(dim));
+    // Keep the title below the window controls, aligned with the section labels.
+    constexpr double titleY = 44;
+    tx(@"Forma EQ", 22, titleY, 18, rgb(ink), 0, NSFontWeightSemibold);
+    dot(114, titleY, 3.5, online ? rgb(teal) : rgb(dim));
     seg(0, 66, W, 66, rgb(edge));
-    tx(@"1   Комната", 22, 92, 13, rgb(sky), 0, NSFontWeightSemibold);
+    tx(tr(@"Room"), 22, 92, 13, rgb(sky), 0, NSFontWeightSemibold);
     seg(NSMinX(clubBtn.frame) - 8, 121, NSMinX(clubBtn.frame) - 8, 144, rgb(0x424e56));
-    tx(@"2   Пресет", 22, 132, 13, rgb(amber), 0, NSFontWeightSemibold);
-    tx([NSString stringWithFormat:@"Сила %.0f%%", depth * 100], 364, 92, 12, rgb(ink), 0, NSFontWeightMedium,
-       YES);
-    tx([NSString stringWithFormat:@"%d / 45 полос", room.total], W - 150, 92, 12, rgb(sub), 1,
-       NSFontWeightMedium, YES);
-    if (!mic && !measuring)
-        tx(savedRoom ? @"Сохранённый замер" : @"Нет замера", W - 24, 132, 12, rgb(sub), 1);
-    else if (mic && matchBtn.hidden)
-        tx(@"●  Микрофон", W - 24, 132, 12, rgb(rose), 1);
+    tx(tr(@"Presets"), 22, 132, 13, rgb(amber), 0, NSFontWeightSemibold);
+    if (!savedRoom) {
+        tx(tr(@"Measure the response first"), 435, 92, 11.5, rgb(sub));
+    } else {
+        tx([NSString stringWithFormat:tr(@"Amount %.0f%%"), depth * 100], 434, 92, 12,
+           rgb(baseOn ? ink : dim), 0, NSFontWeightMedium, YES);
+    }
     [rgb(plotbg) setFill];
     NSRectFill(NSMakeRect(0, 158, W, H - 297));
     seg(0, 158, W, 158, rgb(edge));
@@ -619,45 +683,50 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
             seg(xx, 183, xx + 16, 183, rgb(color), 2);
             if (k == 2)
                 dot(xx + 8, 183, 3, rgb(color));
-            tx(@[ @"Вход", @"Выход", @"Кривая B", @"Микрофон" ][k], xx + 22, 183, 12, rgb(ink), 0,
-               NSFontWeightMedium);
+            tx(@[ tr(@"Input"), tr(@"Output"), tr(@"EQ curve"), tr(@"Microphone") ][k], xx + 22, 183, 12,
+               rgb(ink), 0, NSFontWeightMedium);
             xx += k == 0 ? 73 : k == 1 ? 81 : 98;
         }
         if (club.enabled && (!hovering || !mic || W > 1010) && (!mic || W > 925)) {
             seg(xx + 7, 183, xx + 23, 183, rgb(lime), 2);
-            tx(@"Клуб", xx + 29, 183, 12, rgb(lime), 0, NSFontWeightMedium);
+            tx(tr(@"Club"), xx + 29, 183, 12, rgb(lime), 0, NSFontWeightMedium);
         }
         if (hovering && !measuring) {
             double t = std::clamp((pointer.x - L) / (R - L), 0., 1.);
             int i = round(t * Analyzer::bins);
-            NSString *sm = [NSString stringWithFormat:@"%@    EQ %@    Вх %.1f    Вых %.1f", hzstr(hertz(t)),
-                                                      dbstr(response[i] + club.gainAt(hertz(t))),
-                                                      spectrum.curve[0][i], spectrum.curve[1][i]];
+            NSString *sm =
+                [NSString stringWithFormat:tr(@"%@    EQ %@    In %.1f    Out %.1f"), hzstr(hertz(t)),
+                                           dbstr(response[i] + club.gainAt(hertz(t))), spectrum.curve[0][i],
+                                           spectrum.curve[1][i]];
             if (club.enabled && club.attacks)
-                sm = [sm stringByReplacingOccurrencesOfString:@"EQ " withString:@"EQ до "];
+                sm = [sm stringByReplacingOccurrencesOfString:@"EQ " withString:tr(@"EQ up to ")];
             if (mic)
-                sm = [sm stringByAppendingFormat:@"    Мик. %.1f", spectrum.curve[2][i]];
-            tx([sm stringByAppendingString:@" дБFS"], W - 22, 183, 11.5, rgb(ink), 1, NSFontWeightMedium,
-               YES);
+                sm = [sm stringByAppendingFormat:tr(@"    Mic %.1f"), spectrum.curve[2][i]];
+            tx([[sm stringByAppendingString:tr(@" dBFS")] stringByReplacingOccurrencesOfString:@"."
+                                                                                    withString:decimalMark()],
+               W - 22, 183, 11.5, rgb(ink), 1, NSFontWeightMedium, YES);
         } else if (mic && !measuring) {
             auto &s = spectrum;
             NSString *lag = !online        ? @""
-                            : s.sync.match ? [NSString stringWithFormat:@"Синхр. %.0f мс   ·   ",
+                            : s.sync.match ? [NSString stringWithFormat:tr(@"Sync %.0f ms   ·   "),
                                                                         1000. * s.sync.delay / rate]
-                                           : @"Поиск задержки   ·   ";
+                                           : tr(@"Finding delay   ·   ");
             NSString *trim = s.normalized && s.hasOffset
-                                 ? [NSString stringWithFormat:@"Сдвиг графика %+.1f дБ", s.offset]
-                                 : @"Без сдвига";
-            tx([lag stringByAppendingString:trim], W - 22, 183, 12, rgb(rose), 1, NSFontWeightMedium, YES);
+                                 ? [NSString stringWithFormat:tr(@"Display offset %+.1f dB"), s.offset]
+                                 : tr(@"No offset");
+            tx([[lag stringByAppendingString:trim] stringByReplacingOccurrencesOfString:@"."
+                                                                             withString:decimalMark()],
+               W - 22, 183, 12, rgb(rose), 1, NSFontWeightMedium, YES);
         } else
             tx(measuring
-                   ? @"Тест без фильтров"
+                   ? tr(@"Unfiltered sweep")
                    : (outputRate >= 44100 && outputRate <= 96000
-                          ? [[NSString stringWithFormat:@"20 Гц — 20 кГц     /     %g кГц     /     Стерео",
-                                                        outputRate / 1000.]
+                          ? [[NSString
+                                stringWithFormat:tr(@"20 Hz — 20 kHz     /     %g kHz     /     Stereo"),
+                                                 outputRate / 1000.]
                                 stringByReplacingOccurrencesOfString:@"."
-                                                          withString:@","]
-                          : @"Выбери стереовыход"),
+                                                          withString:decimalMark()]
+                          : tr(@"Choose a stereo output")),
                W - 22, 183, 12, rgb(sub), 1, NSFontWeightRegular, YES);
         // Preserve the full -96 dBFS floor. Normalization is display-only, so the shifted mic trace can
         // exceed 0.
@@ -677,7 +746,7 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
             seg(x, T, x, B, rgb(major ? 0x2c353f : 0x1e252e), major ? 1 : .6);
             if (major) {
                 NSString *tick =
-                    f < 1000 ? @(int(f)).stringValue : [NSString stringWithFormat:@"%dк", int(f / 1000)];
+                    f < 1000 ? @(int(f)).stringValue : [NSString stringWithFormat:tr(@"%dk"), int(f / 1000)];
                 tx(tick, x, B + 22, 12, rgb(sub), .5, NSFontWeightMedium, YES);
             }
         }
@@ -697,8 +766,8 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
             tx(level > 0 ? [NSString stringWithFormat:@"+%d", level] : @(level).stringValue, R + 14, y, 11.5,
                rgb(level > 0 ? rose : sub), 0, NSFontWeightRegular, YES);
         }
-        tx(@"дБ", L - 24, B + 22, 11.5, rgb(amber), 1, NSFontWeightMedium);
-        tx(@"дБFS", R + 21, B + 22, 11.5, rgb(teal), 0, NSFontWeightMedium);
+        tx(tr(@"dB"), L - 24, B + 22, 11.5, rgb(amber), 1, NSFontWeightMedium);
+        tx(tr(@"dBFS"), R + 21, B + 22, 11.5, rgb(teal), 0, NSFontWeightMedium);
         [NSGraphicsContext saveGraphicsState];
         NSRectClip(r);
         if (online) {
@@ -794,18 +863,20 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     if (clubPanel) {
         [self drawClubPanel];
     } else {
-        tx(preset == 5 ? @"Свои полосы" : @"Полосы", 23, H - 102, 13, rgb(sub), 0, NSFontWeightMedium);
+        tx(tr(@"Bands"), 23, H - 102, 13, rgb(sub), 0, NSFontWeightMedium);
         if (!count) {
-            tx(@"Пресет отключён", 230, H - 101, 14, rgb(ink), 0, NSFontWeightMedium);
-            tx(@"Можно выбрать пресет или добавить свою полосу кнопкой +", 230, H - 69, 12, rgb(sub));
+            tx(preset == 0 ? tr(@"No preset selected") : tr(@"Add your first band"), 230, H - 101, 14,
+               rgb(ink), 0, NSFontWeightMedium);
+            tx(tr(@"Double-click the spectrum or click + under Bands."), 230, H - 69, 12, rgb(sub));
         } else {
             double width = (W - 415) / 3.;
             auto curr = config[chosen];
-            NSArray *names = @[ @"Частота", @"Уровень", @"Q" ];
+            NSArray *names = @[ tr(@"Frequency"), tr(@"Gain"), @"Q" ];
             NSArray *values = @[
                 hzstr(curr.freq), dbstr(curr.gain),
-                [[NSString stringWithFormat:@"%.2f", curr.q] stringByReplacingOccurrencesOfString:@"."
-                                                                                       withString:@","]
+                [[NSString stringWithFormat:@"%.2f", curr.q]
+                    stringByReplacingOccurrencesOfString:@"."
+                                              withString:decimalMark()]
             ];
             for (int j = 0; j < 3; j++) {
                 double x = 230 + j * width;
@@ -817,38 +888,44 @@ static Switch *makeButton(NSView *v, NSString *name, id target, SEL action, int 
     seg(0, H - 38, W, H - 38, rgb(edge));
     if (measuring) {
         box(NSMakeRect(0, H - 40, progress * W, 3), 1, rgb(rose));
-        tx([NSString stringWithFormat:@"Идёт замер   ·   Осталось %.0f с   ·   Для остановки нажми Esc",
+        tx([NSString stringWithFormat:tr(@"Measuring   ·   %.0f s remaining   ·   Press Esc to stop"),
                                       ceil((1 - progress) * toneSize / rate)],
            23, H - 19, 12, rgb(rose));
         return;
     }
     NSString *hint = message;
-    if (online && [message hasPrefix:@"Режим"]) {
+    if (online && [message hasPrefix:tr(@"Mode")]) {
         if (!activeB)
-            hint = club.enabled ? @"A   ·   Исходный звук. «Клуб» слышен только в режиме B."
-                                : @"A   ·   Исходный звук без обработки.";
+            hint = club.enabled ? tr(@"Original audio. Switch to Equalizer to hear Club.")
+                                : tr(@"Original audio without processing.");
         else
-            hint = [NSString stringWithFormat:@"B   ·   %@   /   %@",
-                                              baseOn ? [NSString stringWithFormat:@"База %.0f%%", depth * 100]
-                                                     : @"Без базы",
-                                              preset == 5 ? @"Свой" : presets[preset].title];
+            hint = [NSString
+                stringWithFormat:@"%@   /   %@",
+                                 baseOn
+                                     ? [NSString stringWithFormat:tr(@"Room correction %.0f%%"), depth * 100]
+                                     : tr(@"Room correction off"),
+                                 profiles[preset].title];
     }
-    if (online && activeB && [message hasPrefix:@"Режим"]) {
+    if (online && activeB && [message hasPrefix:tr(@"Mode")]) {
         if (club.enabled)
-            hint = [hint stringByAppendingFormat:@"   /   Клуб  %d Гц  ·  %@%@", club.hz,
-                                                 club.attacks ? @"удары до " : @"", dbstr(club.db10 / 10.)];
+            hint = [hint stringByAppendingFormat:tr(@"   /   Club  %d Hz  ·  %@%@"), club.hz,
+                                                 club.attacks ? tr(@"attacks up to ") : @"",
+                                                 dbstr(club.db10 / 10.)];
         else if (clubPanel)
-            hint = @"«Клуб» выключен. Для прослушивания включи его рядом с пресетами.";
+            hint = tr(@"Club is off. Turn it on next to the presets to listen.");
     }
     if (online && mic && spectrum.normalized && spectrum.hasOffset && hovering)
-        hint = @"Значение микрофона под курсором показано без сдвига графика.";
+        hint = tr(@"The microphone reading under the pointer excludes the display offset.");
     if (mic && spectrum.peak[2] > -.5)
-        hint = @"Микрофон перегружен. Уменьши уровень входа.";
-    tx(hint, 23, H - 19, 12, rgb(online ? ink : sub), 0, NSFontWeightRegular);
-    NSString *head = reserve > 0 ? [NSString stringWithFormat:@"Запас B  %.1f дБ", reserve] : @"";
+        hint = tr(@"Microphone overloaded. Lower the input level.");
+    textInRect(hint, NSMakeRect(23, H - 28, W - (online ? 348 : 190), 18), 12, rgb(online ? ink : sub), NO,
+               NSFontWeightRegular);
+    NSString *head = reserve > 0 ? [NSString stringWithFormat:tr(@"Headroom  %.1f dB"), reserve] : @"";
+    head = [head stringByReplacingOccurrencesOfString:@"." withString:decimalMark()];
     if (online) {
         NSString *pk = spectrum.peak[1] < -90 ? @"−∞" : [NSString stringWithFormat:@"%.1f", spectrum.peak[1]];
-        tx([NSString stringWithFormat:@"%@      Пик  %@ дБFS", head, pk], W - 22, H - 19, 12,
+        pk = [pk stringByReplacingOccurrencesOfString:@"." withString:decimalMark()];
+        tx([NSString stringWithFormat:tr(@"%@      Peak  %@ dBFS"), head, pk], W - 22, H - 19, 12,
            rgb(spectrum.peak[1] > -.02 ? 0xff827b : teal), 1, NSFontWeightMedium, YES);
     } else if (reserve > 0)
         tx(head, W - 22, H - 19, 12, rgb(sub), 1);

@@ -85,10 +85,14 @@ struct Room {
         return sum;
     }
     // Only model repeatable energy. Fit wide cuts above the bass range, leave nulls and edges alone.
-    void fit() {
-        static constexpr double c[baseCount] = {78, 88, 122, 158, 190, 306, 488, 840, 1450, 2360, 4120, 6500};
-        static constexpr double q[baseCount] = {1.45, 3.8,  2.4,  2.8, 4.0,  2.1,
-                                                2.3,  1.35, 1.15, 1.1, 1.12, 1.20};
+    void fit(int requested = defaultRoomBands) {
+        // Keep the original twelve bands in their original slots so switching
+        // density never sweeps a filter center across the audible range.
+        const int active = roomBands(requested);
+        static constexpr double c[baseCount] = {78,   88,   122,  158, 190, 306, 488, 840,  1450,
+                                                2360, 4120, 6500, 64,  106, 250, 640, 1110, 3200};
+        static constexpr double q[baseCount] = {1.45, 3.8,  2.4,  2.8, 4.0, 2.1, 2.3, 1.35, 1.15,
+                                                1.1,  1.12, 1.20, 3.1, 3.5, 2.8, 2.1, 1.9,  1.8};
         double w[bandsN]{}, target[bandsN]{}, pred[bandsN]{};
         for (int k = 0; k < bandsN; k++) {
             double f = fc(k);
@@ -108,9 +112,17 @@ struct Room {
         }
         for (int j = 0; j < baseCount; j++)
             filters[j] = {c[j], q[j], 0};
+        // For six bands use broad, spaced filters covering the same range.
+        auto enabled = [active](int j) {
+            if (active == 6)
+                return j == 0 || j == 3 || j == 5 || j == 7 || j == 9 || j == 11;
+            return j < active;
+        };
         // Coordinate descent on the actual biquad transfer functions in dB.
         for (int iter = 0; iter < 10; iter++)
             for (int j = 0; j < baseCount; j++) {
+                if (!enabled(j))
+                    continue;
                 auto &b = filters[j];
                 auto v = b;
                 double n = 0, d = .07;
